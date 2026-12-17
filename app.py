@@ -61,7 +61,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("MOSGATE_DATA", "/data"))
 DB_PATH = DATA_DIR / "mosgate.db"
@@ -138,7 +138,7 @@ ROLES = {
 }
 HELP = {
     "Overview": "Connection tree with health dots, active sessions, gateway health and recording disk usage at a glance. Sessions run in the browser through the MosGate gateway — nothing is installed on target hosts, but targets must be reachable from the gateway host.",
-    "Connections": "With the create-own permissions (Operator and Admin by default) you can add your own folders, hosts and vault credentials without an administrator: they are private to you (Super Admins can see everything for oversight), and only you can edit, move, duplicate or delete them. Sharing an item with other users, or ticking Visible to all, needs the assignments permission. Folders inherit credentials and policy (clipboard copy/paste, read-only, session minutes) down to child folders and connections; a connection's own credential/policy wins over its folder's. Filter by protocol, health, folder, tag or free text, save views, and use bulk actions to tag, move, favourite or health-check several connections at once. Wake-on-LAN needs a MAC address in the connection options.",
+    "Connections": "With the create-own permissions (Operator and Admin by default) you can add your own folders, hosts and vault credentials without an administrator: they are private to you (Super Admins can see everything for oversight), and only you can edit, move, duplicate or delete them. Sharing an item with other users, or ticking Visible to all, needs the assignments permission. Folders inherit credentials and policy (clipboard copy/paste, read-only, session minutes) down to child folders and connections; a connection's own credential/policy wins over its folder's. Use the header search and the tree (Recent, Favourites, Folders, Tags). Import and Export live under Manage -> Data -> Import / Export and are per user: export contains only your own or visible-to-you connections (Super Admins may export all), never credentials; import creates private items for the importer. Wake-on-LAN needs a MAC address in the connection options.",
     "Sessions & recording": "RDP, SSH and VNC sessions open in tabs, split view or a pop-out window. Recording policy: every non-Super-Admin session is recorded with no opt-out; Super Admin sessions are NOT recorded by default, but a Super Admin can opt in under Settings (Record my (Super Admin) sessions). Recordings are available only to Super Admins. Audit metadata (who connected where and when) is still logged for Super Admin sessions even when they are not recorded. Recordings are kept for the configured retention period under a hard size cap, oldest deleted first. A warning appears when recording disk usage reaches 80% of the cap. Finished recordings are gzip-compressed at rest to save disk; Play and Download decompress transparently, and the Recordings list shows stored vs original size. Mouse movement is excluded from new recordings by default (Settings can change this), so playback does not show cursor movement; existing recordings are unchanged. Recordings can be played back in the browser from the Recordings view (Play button), or downloaded as raw .guac files — .guac is the Guacamole recording format, not an MP4 video, so use Play to watch here. RDP connections have Efficient (default), Balanced and Quality presets — Efficient uses 16-bit colour and turns desktop effects off to shrink sessions and recordings; changing a preset affects the next session only. Sessions are limited per user and by a maximum session length.",
     "Session tabs": "Click a connection in the tree, Recent/Favourites or the list to open it in a session tab in the main page (mRemote-style). Clicking a connection that already has a tab focuses that tab instead of opening a duplicate; use the tab menu (▾ or right-click) -> Duplicate session for a second tab to the same host. Alt+click or the \u24d8 button inspects a connection without connecting; the Inspector follows the opened/focused tab. Tabs show protocol, state (connecting/connected/ended/failed) and REC / Not recorded, stay visible while you use Manage views (sessions keep running), and scroll sideways when there are many. The tab menu also has Pop-out, Split with this tab, Inspect, Reconnect (ended/failed tabs reconnect in the same tab) and Disconnect & close; closing an active tab asks first, the Disconnect button in the session bar does not. Shortcuts: Alt+] / Alt+[ next/previous tab, Alt+1..9 jump to a tab, Alt+W close the active tab (Ctrl+Tab/Ctrl+W belong to the browser itself).",
     "Vault": "Operators can add and rotate their own credentials (vault.create.own); they stay private unless an administrator links them or ticks Visible to all. Credentials are write-only: once saved, a secret is encrypted at rest, injected into the session server-side at connect time, and never shown in the browser, URLs, logs or audit. Leaving the secret blank when editing keeps the existing one. A credential in use by a connection or folder cannot be deleted unless forced.",
@@ -146,10 +146,10 @@ HELP = {
     "Audit & reports": "Logins, connections, sessions, vault, users, profiles, assignments, settings, health changes, Wake-on-LAN and recording downloads are audited with user, host, protocol, severity and IP. Filter and export CSV. Reports (Manage -> Reports) is an enterprise builder: cover, KPIs, colourful charts identical in preview and PDF, wrapping tables, sections/filters/chart type/theme/page options, saved templates, PDF and CSV export. Report data is RBAC-scoped: non-Super-Admins never see recordings or unassigned hosts. Secrets are never written to the audit log.",
     "Telegram (Super Admin only)": "Telegram is available only to Super Admins: one bot/chat plus customisable alert rules — user logs in (specific user or any), failed login, session start/end, SSH command matches, host down/up, health, recording, vault/user/profile/assignment changes, audit/log text match. Per rule: filters, message template with placeholders and preview, quiet hours, cooldown, test send and sent history. Command rules match completed SSH typed command lines in memory only; the command is never stored or logged (it may contain passwords). RDP/VNC keystrokes are not reliably a command line and are not claimed. Bot token encrypted, write-only, masked. Off until configured.",
     "Log streaming (Super Admin only)": "Stream audit, auth, session, health and recording-metadata events to syslog collectors: multiple destinations, UDP/TCP/TLS, RFC 5424 or CEF, facility/severity mapping, source and text filters, persistent queue with retry/backoff so a dead receiver never blocks MosGate, delivery stats/history and Send test. Never recording content or secrets. Off by default with zero destinations until a Super Admin adds one.",
-    "Snippets": "Snippets button in the session tab bar: click a snippet to run it (typed with Enter) in the active SSH session; if that session is still connecting it is queued and runs on connect. Create/edit/delete personal snippets, and global snippets with the snippets.manage permission. Broadcast types a command, with Enter, into the SSH tabs you tick (connecting tabs are queued). Clicking a session pane focuses it for keyboard input; keys typed while a session connects are queued, not dropped. Manage in the left nav is grouped (Sessions & recordings, Access, Monitoring, Integrations, System) and each group collapses; the group containing the open page stays expanded.",
-    "Import": "Import button beside Export: mRemoteNG XML (confCons.xml), CSV (download the template; MosGate Export CSV also imports) and .rdp files (one or many). Preview first: each item shows new / duplicate / unsupported / invalid with a reason; RDP, SSH, VNC and Telnet import — HTTP and other mRemoteNG protocols are reported unsupported. Choose a destination folder and duplicate handling (skip by default, import anyway, or update your own existing hosts). Imports are private to you unless an administrator with the assignments permission shares them. mRemoteNG passwords are encrypted with its master password and are NOT imported — hosts arrive without passwords; optionally create vault entries from usernames only. If a CSV has a password column you may tick to import those passwords into the encrypted vault; they are never shown or logged. Max 2 MB / 1000 items per import.",
+    "Snippets": "Snippets button in the session tab bar: click a snippet to run it (typed with Enter) in the active SSH session; if that session is still connecting it is queued and runs on connect. Create/edit/delete personal snippets, and global snippets with the snippets.manage permission. Broadcast types a command, with Enter, into the SSH tabs you tick (connecting tabs are queued). Clicking a session pane focuses it for keyboard input; keys typed while a session connects are queued, not dropped. Manage in the left nav is grouped (Sessions & recordings, Access, Monitoring, Data, Integrations, System) and each group collapses; the group containing the open page stays expanded.",
+    "Import": "Manage -> Data -> Import / Export (per user): mRemoteNG XML (confCons.xml), CSV (download the template; MosGate Export CSV also imports) and .rdp files (one or many). Preview first: each item shows new / duplicate / unsupported / invalid with a reason; RDP, SSH, VNC and Telnet import — HTTP and other mRemoteNG protocols are reported unsupported. Choose a destination folder and duplicate handling (skip by default, import anyway, or update your own existing hosts). Imports are private to you unless an administrator with the assignments permission shares them. mRemoteNG passwords are encrypted with its master password and are NOT imported — hosts arrive without passwords; optionally create vault entries from usernames only. If a CSV has a password column you may tick to import those passwords into the encrypted vault; they are never shown or logged. Max 2 MB / 1000 items per import.",
     "Shadowing, files, macros": "Live sessions (Manage -> Sessions & recordings) needs sessions.shadow (Super Admin by default, grantable per profile): watch a live session read-only in a tab, or take control with sessions.shadow.control. The watched user always sees a Watched-by banner — no covert shadowing — and start/stop/control are audited. Shadowing does not give recording access. Files button on an SSH session (files.transfer, Operator+ by default) opens SFTP browse/upload/download/mkdir/rename/delete (25 MB cap, audited); RDP drive redirection and VNC/Telnet file transfer are not available. Macros (macros.manage.own, Operator+ for your own) run a command set over SSH on selected hosts now, or on a schedule with macros.schedule (Admin+ by default; daily/weekly/interval, Europe/London default). Destructive-looking commands and plaintext secrets warn and need confirmation.",
-    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps — Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Password-prompt input is masked, secret-looking assignments redacted; retention follows the session-log setting (30 days default). MP4 export on a recording is Super-Admin-only and ungrantable: queued conversion (Efficient 720p/10fps default, Balanced, Quality), progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes — toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
+    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps — Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Password-prompt input is stored only as ******** (fixed asterisks, never plaintext or length), inline secrets (password=/--password/URL credentials/tokens) are asterisked in place, and stored rows are re-masked on upgrade; retention follows the session-log setting (30 days default). MP4 export on a recording is Super-Admin-only and ungrantable: queued conversion (Efficient 720p/10fps default, Balanced, Quality), progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes — toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
     "Limits": "Browser limits apply: smartcard/USB redirection is not available; RDP drive redirection is off (use SFTP on SSH). Approvals, Screen Wall and HTTPS consoles are Stage 2. LDAP/Entra sign-in is a later stage — local accounts plus TOTP for now.",
 }
 
@@ -408,12 +408,57 @@ def check_password(password, stored):
         return False
     return False
 
+MASK = "********"  # fixed length: never reveals secret length
+
+_SECRET_SUBS = [
+    # private keys
+    (re.compile(r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*"
+                r"PRIVATE KEY-----", re.S), MASK),
+    # URL credentials scheme://user:pass@host
+    (re.compile(r"(://[^/\s:@]+:)([^@\s/]+)(@)"),
+     r"\g<1>" + MASK + r"\g<3>"),
+    # Authorization headers / bearer + basic tokens
+    (re.compile(r"(?i)(authorization\s*[:=]\s*(?:bearer|basic|token)?\s*)"
+                r"\S+"), r"\g<1>" + MASK),
+    (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"),
+     r"\g<1> " + MASK),
+    # assignments password=/pwd:/token=... quoted or bare
+    (re.compile(r"(?i)\b(password|passwd|pwd|passphrase|secret|token|"
+                r"api[_-]?key|access[_-]?key|secret[_-]?key|"
+                r"client[_-]?secret|private[_-]?key|auth[_-]?token|"
+                r"credential|aws_secret_access_key|session[_-]?key)"
+                r"(\s*[:=]\s*)(\"[\^\"]*\"|'[^']*'|\S+)"),
+     r"\g<1>\g<2>" + MASK),
+    # long flags --password value / --token=value / --pass value
+    (re.compile(r"(?i)(--(?:password|passwd|pass|pwd|token|secret|"
+                r"api[-_]?key|auth|credential))(\s+|=)"
+                r"(\"[\^\"]*\"|'[^']*'|\S+)"),
+     r"\g<1>\g<2>" + MASK),
+    # sshpass -p value, curl -u user:pass / --user user:pass
+    (re.compile(r"(?i)\b(sshpass\s+-p\s*)\S+"), r"\g<1>" + MASK),
+    (re.compile(r"(?i)(\s(?:-u|--user)\s+[^\s:]+:)\S+"),
+     r"\g<1>" + MASK),
+    # attached -p<value> (mysql-style); numeric-only is a port, keep it
+    (re.compile(r"(?<![\w-])(-p)(?!\d+(?:\s|$))(\S{4,})"),
+     r"\g<1>" + MASK),
+    # well-known token shapes
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), MASK),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), MASK),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), MASK),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), MASK),
+    (re.compile(r"\bsk-[A-Za-z0-9]{20,}\b"), MASK),
+    (re.compile(r"\bAIza[A-Za-z0-9_-]{20,}\b"), MASK),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\."
+                r"[A-Za-z0-9_-]{4,}\b"), MASK),
+]
+
 def redact_text(text):
+    """Mask secrets with fixed asterisks. Used for audit, syslog,
+    Telegram, anomalies, reports, macro output and the session log —
+    a secret must reach none of those sinks in plaintext."""
     out = str(text or "")
-    out = re.sub(r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*"
-                 r"PRIVATE KEY-----", "***REDACTED***", out, flags=re.S)
-    out = re.sub(r"(?i)(password|passwd|secret|token|api[_-]?key|passphrase)"
-                 r"\s*[:=]\s*\S+", r"\1=***REDACTED***", out)
+    for pattern, repl in _SECRET_SUBS:
+        out = pattern.sub(repl, out)
     return out
 
 # -------------------------------------------------------------------- TOTP
@@ -766,6 +811,12 @@ def init_db():
         c.execute("UPDATE telegram_rules SET enabled=0, bot_token_enc='', "
                   "chat_id='' WHERE user_id IN (SELECT id FROM users "
                   "WHERE role<>'Super Admin')")
+        # 1.2.2: session log must never hold a plaintext password —
+        # re-mask stored rows with the hardened patterns.
+        try:
+            remask_session_commands(c)
+        except Exception:
+            pass
         # Event poller watermark: never replay history on upgrade.
         if not get_setting(c, "event_audit_watermark"):
             top = c.execute("SELECT COALESCE(MAX(id),0) FROM audit").fetchone()[0]
@@ -2483,16 +2534,27 @@ _shadow_lock = threading.Lock()
 _mp4_cancel = set()
 _mp4_lock = threading.Lock()
 
+# A typed line matching this probably triggers a no-echo prompt;
+# the following line(s) are the secret and are stored ONLY as MASK.
 _PASSWORD_PROMPT_PREV = re.compile(
-    r"(?i)^\s*(sudo\b|su\b|ssh\b|scp\b|sftp\b|passwd\b|mysql\b|psql\b|"
-    r"login\b|enable\b|configure\b.*password|.*\bpassword\b.*$)")
-_SECRET_PATTERNS = [
-    (re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key|"
-                r"passphrase)\s*[:=]\s*\S+"), r"\1=***REDACTED***"),
-    (re.compile(r"(?i)(--password|--passwd|--token|--secret)"
-                r"(\s+|=)\S+"), r"\1\2***REDACTED***"),
-    (re.compile(r"(?i)(-p)(\S{4,})"), r"\1***REDACTED***"),
-]
+    r"(?i)^\s*(sudo\b|su\b|doas\b|ssh\b|scp\b|sftp\b|passwd\b|"
+    r"smbpasswd\b|mysql\b|mariadb\b|psql\b|login\b|enable\b|"
+    r"docker\s+login\b|vault\s+login\b|aws\s+configure\b|"
+    r"gpg\b|htpasswd\b|cryptsetup\b|kinit\b|runas\b|"
+    r"ansible-vault\b|npm\s+login\b|az\s+login\b|"
+    r"read\s+-[a-z]*s|configure\b.*password|"
+    r".*\b(password|passphrase|pin|verification code|"
+    r"one[- ]time code)\b.*$)")
+# Prompts that ask twice (new + retype, or username + password).
+_TWO_LINE_PROMPT = re.compile(
+    r"(?i)^\s*(passwd\b|smbpasswd\b|login\b|htpasswd\b|"
+    r"docker\s+login\b|aws\s+configure\b|ansible-vault\b)")
+# Lines that embed a secret with no reliable sub-pattern: mask whole.
+_WHOLE_LINE_SECRET = re.compile(
+    r"(?i)(chpasswd|\|\s*(?:sudo\s+-S|passwd)\b|"
+    r"\bnet\s+user\s+\S+\s+(?!/)(\S+)|"
+    r"\buseradd\b[^|;]*\s-p\s|\busermod\b[^|;]*\s-p\s|"
+    r"create\s+secret\b|kubectl\b[^|;]*secret)")
 
 def mask_command_line(line, prev_line=""):
     """(stored_text, masked) for the session command log.
@@ -2505,14 +2567,13 @@ def mask_command_line(line, prev_line=""):
     command-rule matching, exactly as before 1.2.1."""
     text = str(line or "")
     if prev_line and _PASSWORD_PROMPT_PREV.search(str(prev_line)):
-        return "******** (masked — password prompt)", True
-    out, masked = text, False
-    for pattern, repl in _SECRET_PATTERNS:
-        new = pattern.sub(repl, out)
-        if new != out:
-            masked = True
-            out = new
-    return redact_text(out)[:2000], masked
+        return MASK, True
+    if _WHOLE_LINE_SECRET.search(text):
+        # Keep the command shape, mask every argument token that
+        # could be the secret: when uncertain, mask the whole line.
+        return MASK, True
+    out = redact_text(text)
+    return out[:2000], out != text
 
 def log_session_command(context, line):
     """Store one completed SSH/Telnet command line (masked as
@@ -2520,7 +2581,16 @@ def log_session_command(context, line):
     non-Super-Admin always, Super Admin only when opted in."""
     if not context.get("log_enabled", True):
         return
-    stored, masked = mask_command_line(line, context.get("prev_line", ""))
+    if context.get("mask_next", 0) > 0:
+        # Answer to a password prompt (incl. retype): asterisks only.
+        context["mask_next"] -= 1
+        stored, masked = MASK, True
+    else:
+        stored, masked = mask_command_line(
+            line, context.get("prev_line", ""))
+    if _PASSWORD_PROMPT_PREV.search(str(line or "")):
+        context["mask_next"] = 2 if _TWO_LINE_PROMPT.search(
+            str(line or "")) else 1
     try:
         with connect() as c:
             c.execute(
@@ -2535,6 +2605,20 @@ def log_session_command(context, line):
             c.commit()
     except Exception:
         pass
+
+def remask_session_commands(c):
+    """1.2.2: re-mask any stored session-log row that still matches
+    a secret pattern (older heuristic gaps). Returns rows changed;
+    values are never printed/logged."""
+    changed = 0
+    for row in c.execute(
+            "SELECT id,command,masked FROM session_commands").fetchall():
+        stored, masked = mask_command_line(row["command"])
+        if stored != row["command"] or (masked and not row["masked"]):
+            c.execute("UPDATE session_commands SET command=?,masked=1 "
+                      "WHERE id=?", (stored, row["id"]))
+            changed += 1
+    return changed
 
 def purge_session_commands(c):
     days = max(1, get_setting_int(c, "sessionlog_retention_days", 30))
@@ -6363,6 +6447,57 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "connections": connections,
                              "folders": folders})
 
+    def api_connections_export(self, params):
+        """Per-user CSV export (1.2.2, Manage -> Import / Export).
+
+        scope=mine: only connections the user created.
+        scope=visible (default): own + linked + visible-to-all —
+        exactly what the tree shows them, never anyone else's
+        private hosts. scope=all: Super Admin only. Credentials
+        and passwords are never exported."""
+        scope = str(params.get("scope") or "visible").lower()
+        if scope not in ("mine", "visible", "all"):
+            raise ApiError(400, "scope must be mine, visible or all")
+        with connect() as c:
+            user = self.require_perm(c, "connections.view")
+            if scope == "all" and not is_super_admin(user):
+                raise ApiError(403, "Exporting all connections is "
+                                    "Super Admin only")
+            rows = c.execute(
+                "SELECT * FROM connections ORDER BY name COLLATE NOCASE"
+            ).fetchall()
+            if scope == "mine":
+                rows = [r for r in rows
+                        if r["created_by"] == user["username"]]
+            elif scope == "visible":
+                rows = visible_connections(c, user, rows)
+            folders = {r["id"]: r["name"] for r in visible_folders(
+                c, user, c.execute("SELECT * FROM folders").fetchall())}
+            fav_ids = user_favourite_ids(c, user)
+            audit(c, user["username"], "connections.export", scope,
+                  f"{len(rows)} connection(s), scope={scope} "
+                  "(no credentials)", self.client_ip())
+            c.commit()
+        import csv as _csv
+        import io as _io
+        buf = _io.StringIO()
+        writer = _csv.writer(buf)
+        writer.writerow(["name", "protocol", "hostname", "port",
+                         "username", "domain", "folder", "tags",
+                         "favourite", "owner"])
+        for r in rows:
+            writer.writerow([
+                r["name"], r["protocol"], r["hostname"], r["port"],
+                r["username"], r["domain"],
+                folders.get(r["folder_id"], ""),
+                ";".join(t for t in (r["tags"] or "").split(",") if t),
+                "yes" if r["id"] in fav_ids else "no",
+                r["created_by"]])
+        self.send_bytes(
+            200, buf.getvalue().encode(), "text/csv; charset=utf-8",
+            {"Content-Disposition":
+             'attachment; filename="mosgate-connections.csv"'})
+
     def _validate_connection(self, c, body, existing=None):
         existing = existing or {}
         name = _str(body.get("name", existing.get("name")), "name", 120,
@@ -8830,6 +8965,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_connections_list(params)
             if path == "/api/connections" and method == "POST":
                 return self.api_connections_create()
+            if path == "/api/connections/export.csv" and method == "GET":
+                return self.api_connections_export(params)
             if path == "/api/connections/bulk" and method == "POST":
                 return self.api_connections_bulk()
             if path == "/api/import/preview" and method == "POST":

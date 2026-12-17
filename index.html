@@ -128,7 +128,7 @@ color:var(--mosnic-on-accent);font-weight:800;font-size:13px;flex:0 0 auto}
 background:rgba(251,191,36,.13);border-bottom:1px solid var(--warn);flex:0 0 auto}
 .attention b{color:var(--warn)}
 .attention .spacer{flex:1}
-.a1{display:grid;grid-template-columns:252px minmax(0,1fr) 326px;flex:1 1 auto;min-height:0}
+.a1{display:grid;grid-template-columns:252px minmax(0,1fr) 326px;flex:1 1 auto;min-height:0;transition:none}
 .a1.sidebar-collapsed{grid-template-columns:58px minmax(0,1fr) 326px}
 .a1.inspector-collapsed{grid-template-columns:252px minmax(0,1fr) 44px}
 .a1.sidebar-collapsed.inspector-collapsed{grid-template-columns:58px minmax(0,1fr) 44px}
@@ -169,7 +169,7 @@ color:inherit;text-align:left;padding:5px 8px;border-radius:8px;font-size:12.5px
 .sidebar-collapsed .tree .trow{justify-content:center;padding:8px 2px}
 .sidebar-collapsed .tree .folder-kids{margin-left:0;border-left:0;padding-left:0}
 .sidebar-collapsed .tree-sec-body{display:block!important}
-.main{padding:12px 14px 10px;min-width:0;height:100%;display:flex;flex-direction:column;gap:10px}
+.main{padding:12px 14px 10px;min-width:0;height:100%;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .headerstats{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:46vw;padding-bottom:2px}
 .hstat{flex:0 0 auto;border:1px solid var(--line);background:rgba(148,163,184,.10);border-radius:9px;padding:3px 9px;line-height:1.25;white-space:nowrap}
 .hstat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;font-weight:750;letter-spacing:.05em}
@@ -188,16 +188,14 @@ color:inherit;text-align:left;padding:5px 8px;border-radius:8px;font-size:12.5px
 .kpi span{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.06em}
 .kpi strong{display:block;font-size:22px;margin:2px 0 1px}
 .kpi small{color:var(--muted);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.filterbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;flex:0 0 auto}
-.filterbar select,.filterbar input{width:auto;flex:0 1 auto;min-width:110px}
-.filterbar input[type="search"]{flex:1 1 150px}
 .viewchips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-#centre{flex:1 1 auto;min-height:80px;display:flex;flex-direction:column;min-width:0}
+#centre{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;min-width:0}
 [hidden]{display:none!important}
 #centreManage{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px}
 #centreSessions{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .sesstabs{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
-align-items:center;margin-bottom:8px;flex:0 0 auto;padding-bottom:2px;scrollbar-width:thin}
+align-items:center;margin-bottom:8px;flex:0 0 auto;padding-bottom:2px;scrollbar-width:none}
+.sesstabs::-webkit-scrollbar{display:none}
 .sesstab{flex:0 0 auto;cursor:pointer;user-select:none}
 .sesstab .tabrec{color:#f87171;font-size:10px;font-weight:800;white-space:nowrap}
 .sesstab.active .tabrec{color:inherit}
@@ -214,15 +212,25 @@ font-size:12px;font-weight:700;max-width:380px}
 .sesstab .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sesstab.active{background:var(--accent);border-color:var(--accent);color:var(--mosnic-on-accent)}
 .sesstab .x{border:0;background:transparent;color:inherit;padding:0 1px;font-size:13px;line-height:1}
-.sesstools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sesstools{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap;align-items:center;flex:0 0 auto}
 #sessionPanes{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 #sessionPanes.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .sesspane{display:none;flex-direction:column;border:1px solid var(--line);border-radius:12px;
 overflow:hidden;background:#000;min-height:0;min-width:0}
 .sesspane.shown{display:flex}
 .sesspane.focused{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.winbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:6px 11px;font-size:11.5px;
+.winbar{display:flex;gap:9px;align-items:center;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;
+padding:6px 11px;font-size:11.5px;height:37px;box-sizing:border-box;
 background:var(--topbar);color:var(--topbar-ink);border-bottom:1px solid var(--line);flex:0 0 auto}
+.winbar .sessname,.winbar .clip{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.winbar .res{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.winbar button{flex:0 0 auto}
+/* Fullscreen: winbar overlays the session (revealed at the top edge)
+   so showing/hiding it never resizes the remote display. */
+.sesspane:fullscreen{border:0;border-radius:0;background:#000}
+.sesspane:fullscreen .winbar{position:absolute;top:0;left:0;right:0;z-index:6;
+opacity:0;pointer-events:none;transition:opacity .18s ease}
+.sesspane:fullscreen.fs-showbar .winbar{opacity:1;pointer-events:auto}
 .winbar .rec{color:#f87171;font-weight:800;white-space:nowrap}
 .winbar .norec{color:var(--muted,#94a3b8);font-weight:700;white-space:nowrap}
 .winbar .rec i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;
@@ -232,9 +240,13 @@ margin-right:5px;animation:pulse 1.4s infinite}
 .winbar button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:7px;
 padding:3px 8px;font-size:11.5px;font-weight:700}
 .winbar button:hover{border-color:var(--accent);color:var(--accent)}
-.viewport{flex:1 1 auto;min-height:0;overflow:auto;background:#000;position:relative;outline:none}
+/* overflow:hidden, never auto: a toggling scrollbar changed
+   clientWidth, fired ResizeObserver, sent a new size to guacd,
+   which toggled the scrollbar back — the split/fullscreen flicker
+   loop (Mo 2026-12-17). The display is scaled to fit instead. */
+.viewport{flex:1 1 auto;min-height:0;overflow:hidden;background:#000;position:relative;outline:none}
 .viewport:focus{box-shadow:inset 0 0 0 2px var(--accent)}
-.viewport .guac{display:block;position:relative;z-index:0;isolation:isolate}
+.viewport .guac{display:block;position:relative;z-index:0;isolation:isolate;margin:0 auto;transition:none}
 .sessoverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
 background:rgba(2,6,23,.72);color:#e2e8f0;padding:20px;text-align:center;z-index:3}
 .sessoverlay .box{max-width:460px;line-height:1.6}
@@ -348,10 +360,10 @@ const POPOUT_ID=(()=>{const m=location.pathname.match(/^\/console\/([^/]+)\/?$/)
 
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const S={status:null,user:null,connections:[],folders:[],vault:[],views:[],snippets:[],
- selectedId:null,inspectorTab:'details',manage:null,showList:false,
- filters:{protocol:'',status:'',owner:'',folder_id:'',q:'',tag:''},
- checked:new Set(),sessions:new Map(),activeSess:null,split:false,splitSess:null,
+const S={status:null,user:null,connections:[],folders:[],vault:[],snippets:[],
+ selectedId:null,inspectorTab:'details',manage:null,
+ filters:{folder_id:'',q:'',tag:''},
+ sessions:new Map(),activeSess:null,split:false,splitSess:null,
  sidebarCollapsed:lsGet('mosgate-sidebar',false),inspectorCollapsed:lsGet('mosgate-inspector',false),
  treeSections:lsGet('mosgate-tree-sections',{}),folderOpen:lsGet('mosgate-folders-open',{}),
  bottomCollapsed:lsGet('mosgate-bottom-collapsed',false),
@@ -490,10 +502,9 @@ async function enterApp(){
   refreshStatus().catch(()=>{});},30000);
  startLogTimer();}
 async function refreshAll(){
- const [conns,folders,vault,views,snippets,profiles]=await Promise.all([
+ const [conns,folders,vault,snippets,profiles]=await Promise.all([
   api('/api/connections'),api('/api/folders').catch(()=>[]),
   canSeeVault()?api('/api/vault').catch(()=>[]):Promise.resolve([]),
-  api('/api/me/views').catch(()=>[]),
   hasPerm('snippets.use')||hasPerm('snippets.manage')
    ?api('/api/snippets').catch(()=>[]):Promise.resolve([]),
   (hasPerm('profiles.manage')||hasPerm('users.manage')||
@@ -501,10 +512,10 @@ async function refreshAll(){
    ?api('/api/profiles').catch(()=>[]):Promise.resolve([])]);
  S.connections=asList(conns,'connections');S.folders=asList(folders,'folders');
  S.vault=asList(vault,'credentials').length?asList(vault,'credentials'):asList(vault,'vault');
- S.views=asList(views,'views');S.snippets=asList(snippets,'snippets');
+ S.snippets=asList(snippets,'snippets');
  S.profiles=asList(profiles,'profiles');S.permissions=profiles.permissions||S.permissions;
  if(S.selectedId&&!connById(S.selectedId))S.selectedId=null;
- renderSidebar();renderFilterBar();renderCentre();renderInspector();}
+ renderSidebar();renderCentre();renderInspector();}
 async function refreshStatus(){S.status=await api('/api/status');
  if(S.status.user)S.user=S.status.user;
  renderTopChips();renderBanner();renderKpis();renderStatusbar();}
@@ -525,7 +536,6 @@ function renderShell(){
  <div class="a1 ${S.sidebarCollapsed?'sidebar-collapsed':''} ${S.inspectorCollapsed?'inspector-collapsed':''}" id="a1grid">
   <aside class="tree" id="sidebar" aria-label="Connections"></aside>
   <main class="main">
-   <div class="filterbar" id="filterbar"></div>
    <section id="centre">
     <div class="sesstabs" id="sesstabs"></div>
     <div id="centreSessions">
@@ -563,7 +573,7 @@ function renderShell(){
  <footer class="statusbar" id="statusbar"></footer>
  </div>`;
  renderTopChips();renderBanner();renderKpis();renderStatusbar();renderSidebar();
- renderFilterBar();renderCentre();renderInspector();loadAuditLog();
+ renderCentre();renderInspector();loadAuditLog();
  const gs=$('#globalSearch');
  gs.addEventListener('input',()=>{S.filters.q=gs.value.trim();renderSidebar();renderCentreList();});
  gs.addEventListener('keydown',e=>{
@@ -617,9 +627,6 @@ function matchConnections(q){q=(q||'').toLowerCase();if(!q)return S.connections;
   ...(c.tags||[]),folderById(c.folder_id)?.name].join(' ').toLowerCase().includes(q));}
 function filteredConnections(){const f=S.filters;
  return S.connections.filter(c=>
-  (!f.protocol||c.protocol===f.protocol)&&
-  (!f.status||c.health_status===f.status)&&
-  (!f.owner||c.created_by===f.owner)&&
   (!f.folder_id||String(c.folder_id)===String(f.folder_id))&&
   (!f.tag||(c.tags||[]).includes(f.tag))&&
   (!f.q||matchConnections(f.q).includes(c)));}
@@ -672,6 +679,8 @@ function renderSidebar(){const el=$('#sidebar');if(!el)return;
    ...(hasPerm('reports.view')?[['reports','📊','Reports']]:[]),
    ...(hasPerm('anomalies.view')?[['anomalies','⚠','Anomaly alerts']]:[]),
    ...(hasPerm('macros.manage.own')?[['macros','▶','Macros']]:[])]],
+  ['data','Data',[
+   ...(hasPerm('connections.view')?[['data','⇅','Import / Export']]:[])]],
   ['integrations','Integrations',[
    ...(isSuperAdmin()?[['telegram','✈','Telegram alerts'],
     ['syslog','⇪','Log streaming']]:[])]],
@@ -704,36 +713,6 @@ function renderSidebar(){const el=$('#sidebar');if(!el)return;
  ${section('sync','Sync sources',`<div class="note">Inventory sync sources<br>
    <span class="pill grey">Stage 2</span> <span class="muted">not connected yet</span></div>`)}`;
 }
-
-/* ---------- filter bar ---------- */
-function renderFilterBar(){const el=$('#filterbar');if(!el)return;const f=S.filters;
- const owners=[...new Set(S.connections.map(c=>c.created_by).filter(Boolean))].sort();
- const ownerOpts=[...(S.user?.username?[[S.user.username,'Mine ('+S.user.username+')']]:[]),
-  ...owners.filter(o=>o!==S.user?.username)];
- const sel=(id,label,opts,val)=>`<select id="${id}" aria-label="${label}">
-  <option value="">${label}: All</option>${opts.map(o=>{
-   const [v,l]=Array.isArray(o)?o:[o,o];
-   return `<option value="${esc(v)}" ${String(val)===String(v)?'selected':''}>${esc(l)}</option>`;}).join('')}</select>`;
- el.innerHTML=`
- ${sel('fProtocol','Protocol',['rdp','ssh','vnc','telnet'],f.protocol)}
- ${sel('fStatus','Status',['online','degraded','offline','unknown'],f.status)}
- ${sel('fOwner','Owner',ownerOpts,f.owner)}
- ${sel('fFolder','Folder',S.folders.map(x=>[x.id,x.name]),f.folder_id)}
- <input id="fQ" type="search" placeholder="Free text…" value="${esc(f.q)}" aria-label="Filter text">
- <span class="viewchips">${S.views.map(v=>`<span class="chip">
-   <button data-act="apply-view" data-id="${esc(v.id)}" style="border:0;background:transparent;color:inherit;font:inherit;padding:0">Saved: ${esc(v.name)}</button>
-   <button data-act="delete-view" data-id="${esc(v.id)}" title="Delete saved view" style="border:0;background:transparent;color:inherit;padding:0 0 0 4px">×</button></span>`).join('')}
-  <button class="chip" data-act="save-view">+ Save view</button></span>
- <button class="btn sm" data-act="clear-filters">Clear</button>
- <span class="menuwrap"><button class="btn sm" data-act="bulk-menu">Bulk ▾</button><span id="bulkMenu"></span></span>
- <span class="row" style="flex-wrap:nowrap">${canCreateConn()?`<button class="btn sm" data-act="import">Import</button>`:''}<button class="btn sm" data-act="export-csv">Export</button></span>
- <button class="btn sm ${S.showList?'primary':''}" data-act="toggle-list" title="Show filtered connections as a table">${S.showList?'Sessions':'List'}</button>
- <span class="muted small">${filteredConnections().length} of ${S.connections.length} shown${S.checked.size?' · '+S.checked.size+' selected':''}</span>`;
- const bind=(id,key)=>{const n=$('#'+id);if(n)n.addEventListener('change',e=>{
-  S.filters[key]=e.target.value;renderSidebar();renderFilterBar();renderCentreList();});};
- bind('fProtocol','protocol');bind('fStatus','status');bind('fOwner','owner');bind('fFolder','folder_id');
- $('#fQ').addEventListener('input',e=>{S.filters.q=e.target.value.trim();
-  const gs=$('#globalSearch');if(gs)gs.value=S.filters.q;renderSidebar();renderCentreList();});}
 
 /* ---------- inspector ---------- */
 function policyText(p){if(!p)return '—';const bits=[isSuperAdmin()?(S.user?.record_own_sessions?'Record ✓ (opted in)':'Not recorded (Super Admin default)'):'Record ✓'];
@@ -839,7 +818,7 @@ function renderCentre(){
  else{manage.hidden=true;sess.hidden=false;renderSessionTabs();renderCentreList();}}
 function renderCentreList(){const wrap=$('#listwrap'),panes=$('#sessionPanes');
  if(!wrap||!panes)return;
- const show=S.showList||S.sessions.size===0;
+ const show=S.sessions.size===0;
  wrap.hidden=!show;panes.style.display=show?'none':'grid';
  if(!show)return;
  const rows=filteredConnections();
@@ -849,12 +828,9 @@ function renderCentreList(){const wrap=$('#listwrap'),panes=$('#sessionPanes');
  if(!rows.length){wrap.innerHTML=`<div class="empty"><b>No connections match the current filters</b>
   <button class="btn" data-act="clear-filters">Clear filters</button></div>`;return;}
  wrap.innerHTML=`<table><thead><tr>
-  <th><input type="checkbox" id="checkAll" style="width:auto" aria-label="Select all shown"></th>
   <th>Name</th><th>Protocol</th><th>Address</th><th>Status</th><th>Folder</th>
   <th>Tags</th><th>Owner</th><th>Last session</th><th></th></tr></thead><tbody>
  ${rows.map(c=>`<tr class="clickable ${String(S.selectedId)===String(c.id)?'sel':''}" data-row="${esc(c.id)}">
-  <td><input type="checkbox" class="rowcheck" data-id="${esc(c.id)}" style="width:auto"
-   ${S.checked.has(String(c.id))?'checked':''} aria-label="Select ${esc(c.name)}"></td>
   <td>${healthDot(c.health_status)} <b>${c.favourite?'★ ':''}${esc(c.name)}</b>${minePill(c)}</td>
   <td>${protoTag(c.protocol)}</td>
   <td class="mono">${esc(c.hostname||'')}${c.port?':'+esc(c.port):''}</td>
@@ -868,13 +844,7 @@ function renderCentreList(){const wrap=$('#listwrap'),panes=$('#sessionPanes');
  wrap.querySelectorAll('tr[data-row]').forEach(tr=>{
   tr.addEventListener('click',e=>{if(e.target.closest('button,input'))return;
    const c=connById(tr.dataset.row);if(!c)return;
-   if(e.altKey)selectConnection(c.id);else openConnection(c);});});
- wrap.querySelectorAll('.rowcheck').forEach(cb=>cb.addEventListener('change',()=>{
-  cb.checked?S.checked.add(cb.dataset.id):S.checked.delete(cb.dataset.id);
-  renderFilterBar();}));
- const all=$('#checkAll');if(all)all.addEventListener('change',()=>{
-  rows.forEach(c=>all.checked?S.checked.add(String(c.id)):S.checked.delete(String(c.id)));
-  renderCentreList();renderFilterBar();});}
+   if(e.altKey)selectConnection(c.id);else openConnection(c);});});}
 function renderSessionTabs(){const el=$('#sesstabs');if(!el)return;
  const tabs=[...S.sessions.values()];
  const sshTabs=tabs.filter(s=>s.protocol==='ssh'&&s.state==='connected');
@@ -909,9 +879,13 @@ function renderSessionTabs(){const el=$('#sesstabs');if(!el)return;
  renderCentreList();}
 let sessSeq=0;
 function focusSessionTab(key){const sess=S.sessions.get(key);if(!sess)return false;
- S.manage=null;S.showList=false;S.activeSess=key;
+ S.manage=null;
+ if(S.split&&S.splitSess===key&&S.activeSess!==key)
+  S.splitSess=S.activeSess;
+ S.activeSess=key;
  selectConnection(sess.connectionId);renderSidebar();renderCentre();
- renderSessionTabs();sess.viewport?.focus();return true;}
+ renderSessionTabs();scheduleResize(sess,120,true);
+ sess.viewport?.focus();return true;}
 function openConnection(c){if(!c)return;
  /* mRemote behaviour: click opens a tab; if this connection already
     has a tab, focus it instead of duplicating. The session is added
@@ -954,7 +928,7 @@ async function connect(c,opts={}){if(!c)return;
   const existing=[...S.sessions.values()]
    .find(s=>String(s.connectionId)===String(c.id));
   if(existing){focusSessionTab(existing.key);return;}}
- S.manage=null;S.showList=false;selectConnection(c.id);renderCentre();
+ S.manage=null;selectConnection(c.id);renderCentre();
  const reuse=opts.reuse||null;
  const key=reuse?reuse.key:'s'+(++sessSeq);
  const pane=reuse?reuse.pane:document.createElement('div');
@@ -993,10 +967,11 @@ async function connect(c,opts={}){if(!c)return;
   protocol:c.protocol,policy:c.policy||{},pane,
   viewport:pane.querySelector('.viewport'),state:'connecting',
   recording:willRecord,startedAt:Date.now(),client:null,keyboard:null,
-  mouse:null,sessionId:null,lastW:0,lastH:0,lastClipboard:null,
+  mouse:null,sessionId:null,lastW:0,lastH:0,lastSendAt:0,
+  lastClipboard:null,
   keyQueue:[],textQueue:[]});
  S.sessions.set(key,sess);
- if(S.split&&S.activeSess&&S.activeSess!==key)S.splitSess=key;
+ if(S.split&&S.activeSess&&S.activeSess!==key)S.splitSess=S.activeSess;
  S.activeSess=key;renderSessionTabs();renderKpis();
  const w=Math.max(640,Math.floor(sess.viewport.clientWidth)||1280);
  const h=Math.max(400,Math.floor(sess.viewport.clientHeight)||800);
@@ -1034,11 +1009,19 @@ async function connect(c,opts={}){if(!c)return;
      the main page; pop-out worked because nothing stole focus). */
   pane.addEventListener('mousedown',e=>{
    if(!e.target.closest('.viewport'))return;
-   if(S.activeSess!==sess.key){S.activeSess=sess.key;
+   if(S.activeSess!==sess.key){
+    if(S.split&&S.splitSess===sess.key)S.splitSess=S.activeSess;
+    S.activeSess=sess.key;
     selectConnection(sess.connectionId);renderSessionTabs();}
    sess.viewport.focus();},true);
   pane.addEventListener('touchstart',e=>{
    if(e.target.closest('.viewport'))sess.viewport.focus();},
+   {capture:true,passive:true});
+  /* Fullscreen toolbar reveal: overlay only, no layout change, so
+     touching the top edge cannot resize/flicker the session. */
+  pane.addEventListener('mousemove',e=>{
+   if(document.fullscreenElement!==pane)return;
+   pane.classList.toggle('fs-showbar',e.clientY<56);},
    {capture:true,passive:true});
   sess.viewport.addEventListener('blur',()=>{
    try{sess.keyboard?.reset()}catch(e){}});
@@ -1081,8 +1064,10 @@ async function connect(c,opts={}){if(!c)return;
    showSessOverlay(sess,'Tunnel error',
     (status&&status.message)||'Could not reach the MosGate gateway tunnel.');
    renderSessionTabs();}};
-  sess.ro=new ResizeObserver(()=>{clearTimeout(sess.roT);
-   sess.roT=setTimeout(()=>resizeSession(sess),250);});
+  /* Remote display changed size: re-fit scale only. Never sendSize
+     from here — that is the feedback loop that flickered. */
+  try{display.onresize=()=>fitDisplay(sess);}catch(e){}
+  sess.ro=new ResizeObserver(()=>scheduleResize(sess,180));
   sess.ro.observe(sess.viewport);
   client.connect();
  }catch(e){sess.state='error';
@@ -1095,16 +1080,54 @@ function showSessOverlay(sess,title,detail){
   <div class="actions"><button class="btn primary" data-act="reconnect" data-id="${sess.key}">Reconnect</button>
   <button class="btn" data-act="close-sess" data-id="${sess.key}">Close tab</button></div></div>`;
  sess.viewport.appendChild(ov);}
-function resizeSession(sess){if(!sess.client||sess.state!=='connected')return;
+/* --- Stable session sizing (1.2.2 split/fullscreen flicker fix) ---
+   Root cause: viewport scrollbars + wrapping winbar changed the
+   viewport size, ResizeObserver sent each change to guacd, the
+   remote redraw toggled the scrollbar/winbar back, and the loop
+   repeated every debounce tick. Now: no viewport scrollbars, fixed
+   winbar height, fullscreen bar overlays, and sendSize is coalesced
+   with hysteresis — small deltas wait for the layout to settle and
+   then send exactly once; identical sizes never resend. */
+function fitDisplay(sess){
+ if(!sess.client||!sess.viewport)return;
+ const w=sess.viewport.clientWidth,h=sess.viewport.clientHeight;
+ if(!w||!h)return;
+ try{const d=sess.client.getDisplay(),dw=d.getWidth(),dh=d.getHeight();
+  if(dw&&dh){const scale=Math.min(1,w/dw,h/dh);
+   if(Math.abs(scale-(d.getScale()||1))>0.001)d.scale(scale);}}catch(e){}}
+function scheduleResize(sess,delay=180,force=false){
+ if(!sess||sess.state==='closed')return;
+ clearTimeout(sess.roT);
+ sess.roT=setTimeout(()=>resizeSession(sess,force),delay);}
+function scheduleAllResizes(delay=300){
+ for(const s of S.sessions.values())
+  if(s.pane.classList.contains('shown')||POPOUT_ID)
+   scheduleResize(s,delay,true);}
+function resizeSession(sess,force=false){
+ if(!sess.client||sess.state!=='connected')return;
  const w=Math.max(320,Math.floor(sess.viewport.clientWidth));
  const h=Math.max(240,Math.floor(sess.viewport.clientHeight));
- /* Fit fixed-size desktops (VNC/RDP) into the viewport; SSH adapts
-    via sendSize below. Mouse handler already divides by scale. */
- try{const d=sess.client.getDisplay(),dw=d.getWidth(),dh=d.getHeight();
-  if(dw&&dh)d.scale(Math.min(1,w/dw,h/dh));}catch(e){}
- if(w===sess.lastW&&h===sess.lastH)return;sess.lastW=w;sess.lastH=h;
+ fitDisplay(sess);
+ if(w===sess.lastW&&h===sess.lastH)return;
+ const now=Date.now();
+ /* Hysteresis: ignore sub-20px churn (scrollbar/winbar-scale
+    deltas) until it settles, then apply the final size once. */
+ if(!force&&sess.lastW&&Math.abs(w-sess.lastW)<20
+    &&Math.abs(h-sess.lastH)<20){
+  clearTimeout(sess.settleT);
+  sess.settleT=setTimeout(()=>resizeSession(sess,true),800);
+  return;}
+ /* Rate-limit guacd resizes; coalesce bursts (window drag). */
+ if(!force&&sess.lastSendAt&&now-sess.lastSendAt<400){
+  clearTimeout(sess.settleT);
+  sess.settleT=setTimeout(()=>resizeSession(sess,true),450);
+  return;}
+ clearTimeout(sess.settleT);
+ sess.lastW=w;sess.lastH=h;sess.lastSendAt=now;
  try{sess.client.sendSize(w,h);}catch(e){}
- const res=sess.pane.querySelector('.res');if(res)res.textContent=w+'×'+h;}
+ const res=sess.pane.querySelector('.res');
+ const label=w+'×'+h;
+ if(res&&res.textContent!==label)res.textContent=label;}
 function sendClipboard(sess,text){if(sess.policy.disable_paste||!sess.client)return;
  try{const stream=sess.client.createClipboardStream('text/plain');
   const writer=new Guacamole.StringWriter(stream);
@@ -1120,6 +1143,7 @@ function sendText(sess,text,withEnter){
  if(withEnter){sess.client.sendKeyEvent(1,65293);sess.client.sendKeyEvent(0,65293);}
  return true;}
 function teardownSession(sess,rerender=true){sess.state='closed';
+ clearTimeout(sess.roT);clearTimeout(sess.settleT);
  try{sess.ro?.disconnect()}catch(e){}
  try{sess.keyboard?.reset()}catch(e){}
  try{sess.client?.disconnect()}catch(e){}
@@ -1145,6 +1169,14 @@ setInterval(async()=>{
     el.textContent='👁 Watched by '+watchers.join(', ');}
    else el.style.display='none';}
  }catch(e){}},4000);
+document.addEventListener('fullscreenchange',()=>{
+ for(const s of S.sessions.values()){
+  s.pane.classList.remove('fs-showbar');
+  if(document.fullscreenElement===s.pane)s.viewport?.focus();}
+ /* One settled resize after the fullscreen transition, not a
+    stream of them while the browser animates. */
+ scheduleAllResizes(350);});
+window.addEventListener('resize',()=>scheduleAllResizes(250));
 /* broadcast + snippets */
 function broadcastModal(){const ssh=[...S.sessions.values()]
  .filter(s=>s.protocol==='ssh'&&['connected','connecting'].includes(s.state));
@@ -1236,6 +1268,7 @@ async function renderManage(){const el=$('#centreManage');if(!el)return;
   else if(view==='sessionlog')await renderSessionLog(el);
   else if(view==='anomalies')await renderAnomalies(el);
   else if(view==='macros')await renderMacros(el);
+  else if(view==='data')renderData(el);
   else if(view==='vault')await renderVault(el);
   else if(view==='users')await renderUsers(el);
   else if(view==='profiles')await renderProfiles(el);
@@ -1255,6 +1288,30 @@ async function renderManage(){const el=$('#centreManage');if(!el)return;
      Loading spinner turning forever, e.g. Settings as Operator.) */
   if(seq===manageSeq&&S.manage===view)
    el.innerHTML=manageShell('Error','',`<div class="error">${esc(e.message)}</div>`);}}
+function renderData(el){
+ /* Import / Export, per user (1.2.2): export is server-scoped to
+    mine/visible (all = Super Admin only), credentials never leave
+    the vault; import creates private items for the importer. */
+ el.innerHTML=manageShell('Import / Export',
+  'Per user: export contains only connections you own or can see '+
+  '(Super Admins may export all) and never credentials or passwords. '+
+  'Imported connections are private to you unless an administrator shares them.',
+ `<div class="card" style="margin-bottom:12px"><h3>Export connections (CSV)</h3>
+   <p class="muted small">Round-trips with Import. Folder, tags and owner included; no secrets.</p>
+   <div class="row" style="align-items:center;gap:8px">
+    <select id="exportScope" aria-label="Export scope" style="width:auto">
+     <option value="visible">Visible to me (mine + linked + visible to all)</option>
+     <option value="mine">Mine only</option>
+     ${isSuperAdmin()?'<option value="all">All connections (Super Admin)</option>':''}
+    </select>
+    <button class="btn primary" data-act="export-csv">Export</button>
+   </div></div>
+  <div class="card"><h3>Import connections</h3>
+   <p class="muted small">mRemoteNG XML, CSV or .rdp, with preview and dedupe. `+
+  (canCreateConn()?'Imported items are private to you by default.</p>'+
+   '<button class="btn primary" data-act="import">Import…</button>'
+   :'Your profile cannot create connections, so import is unavailable.</p>')+
+  '</div>');}
 function recordingActions(r,compact){
  const id=r.session_id||r.id;
  if(r.state==='recording'||r.status==='active'||r.status==='pending')
@@ -1387,7 +1444,7 @@ async function renderSessionLog(el){
  const d=await api('/api/sessionlog?'+p.toString());
  const items=asList(d,'items');
  el.innerHTML=manageShell('Session log',
-  `Completed SSH/Telnet command lines — <b>Super Admin only</b>. Password-prompt input is masked and secret-looking assignments redacted. Follows recording policy (non-Super-Admin always logged; Super Admin only when opted in). Retention ${esc(d.retention_days??30)} days.`,
+  `Completed SSH/Telnet command lines — <b>Super Admin only</b>. Passwords are never stored: prompt answers and inline secrets show only as ********. Follows recording policy (non-Super-Admin always logged; Super Admin only when opted in). Retention ${esc(d.retention_days??30)} days.`,
   `<div class="filters">
    <input id="slUser" placeholder="User" value="${esc(f.user)}">
    <input id="slHost" placeholder="Host / connection" value="${esc(f.host)}">
@@ -2391,33 +2448,6 @@ async function totpEnrolModal(){let enrol;
     <div class="actions"><button class="btn primary" data-act="close-modal">Done</button></div>`);
   }catch(err){toast(err.message,'err');}};}
 
-/* ---------- bulk / views / export ---------- */
-function bulkMenu(){const el=$('#bulkMenu');if(!el)return;
- if(el.innerHTML){el.innerHTML='';return;}
- const n=S.checked.size;
- el.innerHTML=`<div class="menu"><div class="menu-note">${n?n+' connection(s) selected in the list.':'Tick connections in the List view first.'}</div>
- <button data-act="bulk" data-id="tag" ${n&&canCreateConn()?'':'disabled'}>Add tag…</button>
- <button data-act="bulk" data-id="move" ${n&&canCreateConn()?'':'disabled'}>Move to folder…</button>
- <button data-act="bulk" data-id="favourite" ${n?'':'disabled'}>Mark favourite</button>
- <button data-act="bulk" data-id="health" ${n?'':'disabled'}>Health check</button></div>`;}
-async function bulkAction(action){$('#bulkMenu').innerHTML='';
- const ids=[...S.checked];if(!ids.length)return;
- const run=async value=>{try{const payload={ids,action};if(action==='tag')payload.tag=value;if(action==='move')payload.folder_id=value||null;await post('/api/connections/bulk',payload);
-  toast('Bulk '+action+' applied to '+ids.length+' connection(s).');await refreshAll();}
-  catch(e){toast(e.message,'err');}};
- if(action==='tag'){const back=openModal(`<h3>Add tag</h3>
-   <form id="bulkTag"><label>Tag</label><input name="value" required>
-   <div class="actions"><button class="btn primary">Apply</button>
-   <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
-  back.querySelector('#bulkTag').onsubmit=e=>{e.preventDefault();
-   const v=new FormData(e.target).get('value').trim();closeModal();run(v);};return;}
- if(action==='move'){const back=openModal(`<h3>Move to folder</h3>
-   <form id="bulkMove"><label>Folder</label><select name="value">${folderOptions('',null,!canWrite())}</select>
-   <div class="actions"><button class="btn primary">Move</button>
-   <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
-  back.querySelector('#bulkMove').onsubmit=e=>{e.preventDefault();
-   const v=new FormData(e.target).get('value');closeModal();run(v||null);};return;}
- run(action==='favourite'?true:null);}
 /* ---------- import wizard (1.1.2) ---------- */
 let importState={files:[],preview:null};
 function importModal(){importState={files:[],preview:null};
@@ -2514,27 +2544,11 @@ function importModal(){importState={files:[],preview:null};
    await refreshAll();
   }catch(err){toast(err.message,'err');}});};}
 
-function exportCsv(){const rows=filteredConnections();
- const head=['name','protocol','hostname','port','username','domain','folder','tags','favourite','health_status','health_ms','owner','last_session_at'];
- const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const csv=[head.join(',')].concat(rows.map(c=>[c.name,c.protocol,c.hostname,c.port,
-  c.username,c.domain,folderById(c.folder_id)?.name||'',(c.tags||[]).join(';'),
-  c.favourite?'yes':'no',c.health_status,c.health_ms,c.created_by,c.last_session_at]
-  .map(q).join(','))).join('\n');
+function exportCsv(){const scope=$('#exportScope')?.value||'visible';
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
- a.download='mosgate-connections.csv';a.click();URL.revokeObjectURL(a.href);}
-async function saveView(){const back=openModal(`<h3>Save current view</h3>
- <form id="viewForm"><label>View name</label><input name="name" required placeholder="e.g. My critical">
- <div class="actions"><button class="btn primary">Save view</button>
- <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
- back.querySelector('#viewForm').onsubmit=async e=>{e.preventDefault();
-  const name=new FormData(e.target).get('name').trim();
-  try{await post('/api/me/views',{name,filters:{...S.filters}});
-   S.views=asList(await api('/api/me/views'),'views');closeModal();
-   toast('View saved.');renderFilterBar();}
-  catch(err){toast(err.message,'err');}};}
-
+ a.href='/api/connections/export.csv?scope='+encodeURIComponent(scope);
+ a.download='mosgate-connections.csv';document.body.appendChild(a);
+ a.click();a.remove();toast('Exporting connections ('+scope+')…');}
 /* ---------- pop-out ---------- */
 async function renderPopout(){
  $('#app').innerHTML=`<div class="popout">
@@ -2553,8 +2567,8 @@ async function renderPopout(){
 /* ---------- global actions ---------- */
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-act]');
- if(!e.target.closest('.menuwrap')){for(const id of ['userMenu','bulkMenu']){
-  const m=document.getElementById(id);if(m&&(!el||!['user-menu','bulk-menu'].includes(el.dataset.act)))m.innerHTML='';}}
+ if(!e.target.closest('.menuwrap')){for(const id of ['userMenu']){
+  const m=document.getElementById(id);if(m&&(!el||!['user-menu'].includes(el.dataset.act)))m.innerHTML='';}}
  if(!e.target.closest('#snippetsMenuFixed')&&(!el||el.dataset.act!=='snippets-menu'))
   document.getElementById('snippetsMenuFixed')?.remove();
  if(!el)return;const act=el.dataset.act,id=el.dataset.id;
@@ -2566,10 +2580,12 @@ document.addEventListener('click',async e=>{
   case 'dismiss-banner':sessionStorage.setItem('mosgate-banner-dismissed','1');renderBanner();break;
   case 'toggle-sidebar':S.sidebarCollapsed=!S.sidebarCollapsed;
    lsSet('mosgate-sidebar',S.sidebarCollapsed);
-   $('#a1grid').classList.toggle('sidebar-collapsed',S.sidebarCollapsed);renderSidebar();break;
+   $('#a1grid').classList.toggle('sidebar-collapsed',S.sidebarCollapsed);renderSidebar();
+   scheduleAllResizes(300);break;
   case 'toggle-inspector':S.inspectorCollapsed=!S.inspectorCollapsed;
    lsSet('mosgate-inspector',S.inspectorCollapsed);
-   $('#a1grid').classList.toggle('inspector-collapsed',S.inspectorCollapsed);renderInspector();break;
+   $('#a1grid').classList.toggle('inspector-collapsed',S.inspectorCollapsed);renderInspector();
+   scheduleAllResizes(300);break;
   case 'toggle-section':S.treeSections[id]=S.treeSections[id]===false;
    lsSet('mosgate-tree-sections',S.treeSections);renderSidebar();break;
   case 'toggle-folder':e.stopPropagation();
@@ -2577,12 +2593,12 @@ document.addEventListener('click',async e=>{
    renderSidebar();break;
   case 'select-folder':if(e.target.closest('[data-act="toggle-folder"],.mini'))break;
    S.filters.folder_id=String(S.filters.folder_id)===String(id)?'':id;
-   renderSidebar();renderFilterBar();renderCentreList();break;
+   renderSidebar();renderCentreList();break;
   case 'select-conn':if(e.altKey)selectConnection(id);
    else if(c)openConnection(c);break;
   case 'inspect-conn':e.stopPropagation();selectConnection(id);break;
   case 'filter-tag':S.filters.tag=S.filters.tag===id?'':id;
-   renderSidebar();renderFilterBar();renderCentreList();break;
+   renderSidebar();renderCentreList();break;
   case 'manage':S.manage=id;renderSidebar();renderCentre();break;
   case 'close-manage':S.manage=null;renderSidebar();renderCentre();break;
   case 'insp-tab':S.inspectorTab=id;renderInspector();break;
@@ -2621,8 +2637,8 @@ document.addEventListener('click',async e=>{
    if(id===S.activeSess)
     S.splitSess=[...S.sessions.keys()].find(k=>k!==id)||null;
    else S.splitSess=id;
-   S.manage=null;S.showList=false;renderCentre();renderSessionTabs();
-   for(const s of S.sessions.values())resizeSession(s);break;}
+   S.manage=null;renderCentre();renderSessionTabs();
+   scheduleAllResizes(120);break;}
   case 'inspect-session':{document.getElementById('tabMenu')?.remove();
    const s=S.sessions.get(id);if(s)selectConnection(s.connectionId);break;}
   case 'close-sess':{const s=S.sessions.get(id);if(s)await closeSessionTab(s);break;}
@@ -2633,8 +2649,7 @@ document.addEventListener('click',async e=>{
    if(s&&cc)connect(cc,{reuse:s});else renderSessionTabs();break;}
   case 'toggle-split':S.split=!S.split;
    if(S.split)S.splitSess=[...S.sessions.keys()].find(k=>k!==S.activeSess)||null;
-   renderSessionTabs();
-   for(const s of S.sessions.values())resizeSession(s);break;
+   renderSessionTabs();scheduleAllResizes(120);break;
   case 'cad':{const s=S.sessions.get(id);
    if(s?.client&&s.state==='connected'){for(const ks of [65507,65513,65535])
     s.client.sendKeyEvent(1,ks);
@@ -2716,22 +2731,11 @@ document.addEventListener('click',async e=>{
     await del('/api/connections/'+encodeURIComponent(id),{confirm:true});
     if(String(S.selectedId)===String(id))S.selectedId=null;
     toast('Connection deleted.');await refreshAll();}break;
-  case 'clear-filters':S.filters={protocol:'',status:'',owner:'',folder_id:'',q:'',tag:''};
+  case 'clear-filters':S.filters={folder_id:'',q:'',tag:''};
    {const gs=$('#globalSearch');if(gs)gs.value='';}
-   renderSidebar();renderFilterBar();renderCentreList();break;
-  case 'toggle-list':S.showList=!S.showList;S.manage=null;
-   renderSidebar();renderFilterBar();renderCentre();break;
-  case 'bulk-menu':bulkMenu();break;
-  case 'bulk':bulkAction(id);break;
+   renderSidebar();renderCentreList();break;
   case 'export-csv':exportCsv();break;
   case 'import':importModal();break;
-  case 'save-view':saveView();break;
-  case 'apply-view':{const v=S.views.find(x=>String(x.id)===String(id));
-   if(v){S.filters={protocol:'',status:'',owner:'',folder_id:'',q:'',tag:'',...(v.filters||{})};
-    const gs=$('#globalSearch');if(gs)gs.value=S.filters.q||'';
-    renderSidebar();renderFilterBar();renderCentreList();}break;}
-  case 'delete-view':await del('/api/me/views/'+encodeURIComponent(id),{confirm:true});
-   S.views=asList(await api('/api/me/views'),'views');renderFilterBar();break;
   case 'new-credential':vaultEditor(null);break;
   case 'edit-credential':vaultEditor(S.vault.find(v=>String(v.id)===String(id)));break;
   case 'delete-credential':{const v=S.vault.find(x=>String(x.id)===String(id));
@@ -2808,7 +2812,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(S.modalOpen)closeModal();
   document.getElementById('tabMenu')?.remove();
-  for(const id of ['userMenu','bulkMenu']){
+  for(const id of ['userMenu']){
    const m=document.getElementById(id);if(m)m.innerHTML='';}
   document.getElementById('snippetsMenuFixed')?.remove();
   return;}

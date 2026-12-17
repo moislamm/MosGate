@@ -11,7 +11,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: mosgate:1.2.1
+    image: mosgate:1.2.2
     container_name: mosgate-app
     restart: unless-stopped
     mem_limit: 384m

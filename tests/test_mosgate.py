@@ -104,7 +104,7 @@ def make_credential(cookie=None, **overrides):
 
 class A_PureTests(unittest.TestCase):
     def test_version_and_roles(self):
-        self.assertEqual(app.VERSION, "1.2.1")
+        self.assertEqual(app.VERSION, "1.2.2")
         self.assertEqual(set(app.role_permissions("Super Admin")),
                          set(app.PERMISSIONS))
         self.assertNotIn("users.manage", app.role_permissions("Admin"))
@@ -547,7 +547,7 @@ class B_ApiTests(unittest.TestCase):
     def test_healthz_and_status_unauthenticated(self):
         status, data, _ = req("GET", "/healthz")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "1.2.1")
+        self.assertEqual(data["version"], "1.2.2")
         self.assertFalse(data["setup_required"])
         status, data, _ = req("GET", "/api/status")
         self.assertEqual(status, 200)
@@ -3257,7 +3257,7 @@ class H_Release112Tests(unittest.TestCase):
         self.assertIn("canCreateConn()", html)
         self.assertIn("canCreateFolder()", html)
         self.assertIn("canCreateCred()", html)
-        self.assertIn("Mine (", html)
+        self.assertIn("minePill", html)
         self.assertIn("Private to you by default", html)
         self.assertIn("c.can_edit", html)
 
@@ -3423,10 +3423,12 @@ class I_Import112Tests(unittest.TestCase):
                         "content": csv_text}],
              "destination_folder_id": data["folder"]["id"]}, op)
         self.assertEqual(status, 404)
-        # Frontend markers: Import beside Export, no header button.
+        # Frontend markers: Import in Manage -> Data (1.2.2; the
+        # filter toolbar it used to sit in is gone).
         html = (Path(__file__).resolve().parent.parent /
                 "index.html").read_text()
-        self.assertIn('data-act="import">Import</button>', html)
+        self.assertIn("Import / Export", html)
+        self.assertIn('data-act="import">Import…</button>', html)
         self.assertNotIn("Import (mRemoteNG", html)
         self.assertIn("importModal", html)
         self.assertIn("Download template CSV", html)
@@ -3670,3 +3672,152 @@ class K_Bundle120Tests(unittest.TestCase):
                        "Anomaly alerts", "renderMacros", "filesModal",
                        "Export MP4", "Watched by", "telnet"):
             self.assertIn(marker, html)
+
+
+class L_SplitFlicker122Tests(unittest.TestCase):
+    """1.2.2: split/fullscreen flicker (Mo 2026-12-17 22:40)."""
+
+    def test_frontend_stable_sizing_markers(self):
+        html = (Path(__file__).resolve().parent.parent /
+                "index.html").read_text()
+        # Viewport must not scroll: scrollbar toggling changed
+        # clientWidth and fed the ResizeObserver->sendSize loop.
+        self.assertIn(".viewport{flex:1 1 auto;min-height:0;"
+                      "overflow:hidden", html)
+        self.assertNotIn(".viewport{flex:1 1 auto;min-height:0;"
+                         "overflow:auto", html)
+        # Winbar fixed height, never wraps (wrap changed pane height).
+        self.assertIn("flex-wrap:nowrap;overflow:hidden;"
+                      "white-space:nowrap", html)
+        self.assertIn("height:37px", html)
+        # Fullscreen winbar overlays; edge reveal is class-only.
+        self.assertIn(".sesspane:fullscreen .winbar{position:absolute",
+                      html)
+        self.assertIn("fs-showbar", html)
+        self.assertIn("e.clientY<56", html)
+        self.assertIn("fullscreenchange", html)
+        # Coalesced/hysteresis resize; identical sizes never resend;
+        # remote display resize re-fits scale only, never sendSize.
+        self.assertIn("function scheduleResize", html)
+        self.assertIn("function scheduleAllResizes", html)
+        self.assertIn("Math.abs(w-sess.lastW)<20", html)
+        self.assertIn("display.onresize=()=>fitDisplay(sess)", html)
+        self.assertIn("scheduleAllResizes(300)", html)
+        # Clicking the split pane swaps partner, never one pane.
+        self.assertIn("if(S.split&&S.splitSess===sess.key)"
+                      "S.splitSess=S.activeSess;", html)
+        self.assertIn("S.splitSess=S.activeSess;", html)
+        # 1.1.3 input fixes intact.
+        self.assertIn("pane.addEventListener('mousedown'", html)
+        self.assertIn("keyQueue", html)
+
+
+class M_Release122Tests(unittest.TestCase):
+    """1.2.2: filter toolbar removed, Import/Export per user in
+    Manage -> Data, session-log passwords asterisked (Mo 22:45)."""
+
+    def test_toolbar_removed_data_in_manage(self):
+        html = (Path(__file__).resolve().parent.parent /
+                "index.html").read_text()
+        for gone in ('id="filterbar"', "renderFilterBar", "Save view",
+                     "toggle-list", "bulk-menu", "showList"):
+            self.assertNotIn(gone, html, gone)
+        self.assertIn("Import / Export", html)
+        self.assertIn("renderData", html)
+        self.assertIn("/api/connections/export.csv?scope=", html)
+        self.assertIn('id="globalSearch"', html)  # header search stays
+
+    def test_export_scoped_per_user(self):
+        for cookie, name in ((COOKIES["operator1"], "export-mine-122"),
+                             (COOKIES["admin"],
+                              "export-admin-private-122")):
+            status, data, _ = req("POST", "/api/connections", {
+                "name": name, "protocol": "ssh",
+                "hostname": "127.0.0.1"}, cookie)
+            self.assertEqual(status, 201, data)
+        shared = make_connection(COOKIES["admin"],
+                                 name="export-shared-122",
+                                 visible_to_all=True)
+        status, data, _ = req(
+            "GET", "/api/connections/export.csv?scope=visible",
+            cookie=COOKIES["operator1"], raw=True)
+        self.assertEqual(status, 200)
+        text = data.decode()
+        self.assertIn("export-mine-122", text)
+        self.assertIn("export-shared-122", text)
+        self.assertNotIn("export-admin-private-122", text)
+        self.assertNotIn("password", text.splitlines()[0])
+        status, data, _ = req(
+            "GET", "/api/connections/export.csv?scope=mine",
+            cookie=COOKIES["operator1"], raw=True)
+        text = data.decode()
+        self.assertIn("export-mine-122", text)
+        self.assertNotIn("export-shared-122", text)
+        status, _d, _ = req(
+            "GET", "/api/connections/export.csv?scope=all",
+            cookie=COOKIES["operator1"], raw=True)
+        self.assertEqual(status, 403)
+        status, data, _ = req(
+            "GET", "/api/connections/export.csv?scope=all",
+            cookie=COOKIES["admin"], raw=True)
+        self.assertEqual(status, 200)
+        self.assertIn("export-admin-private-122", data.decode())
+
+    def test_password_masking_patterns(self):
+        cases = [
+            ("FakePass123!", "sudo id"),
+            ("FakePass123!", "enable"),
+            ("mysql --password=hunter2x", ""),
+            ("export PWD=hunter2x", ""),
+            ("curl https://user:hunter2x@host/x", ""),
+            ("curl -u user:hunter2x http://h", ""),
+            ("sshpass -p hunter2x ssh h", ""),
+            ("mysql -phunter2x", ""),
+            ("echo user:hunter2x | chpasswd", ""),
+            ("net user bob hunter2x /add", ""),
+            ("export AWS_SECRET_ACCESS_KEY="
+             "AKIAIOSFODNN7EXAMPLE", ""),
+            ("git clone https://oauth2:ghp_1234567890abcdefghij"
+             "@github.com/x/y", ""),
+        ]
+        for line, prev in cases:
+            stored, masked = app.mask_command_line(line, prev)
+            self.assertTrue(masked, line)
+            self.assertNotIn("hunter2x", stored, line)
+            self.assertNotIn("FakePass123", stored, line)
+            self.assertIn("********", stored, line)
+        # Fixed mask: length never revealed; ports are not secrets.
+        stored, _ = app.mask_command_line("ssh -p2222 host")
+        self.assertEqual(stored, "ssh -p2222 host")
+        stored, masked = app.mask_command_line("whoami")
+        self.assertEqual((stored, masked), ("whoami", False))
+        # Two-line prompt: passwd new + retype both asterisked.
+        ctx = {"username": "operator1", "host": "h",
+               "connection": "box", "protocol": "ssh",
+               "session_id": "sess-test-122", "log_enabled": True,
+               "prev_line": ""}
+        for line in ("passwd", "NewPass123!", "NewPass123!"):
+            app.log_session_command(ctx, line)
+            ctx["prev_line"] = line
+        status, data, _ = req(
+            "GET", "/api/sessionlog?session_id=sess-test-122",
+            cookie=COOKIES["admin"])
+        self.assertEqual(status, 200, data)
+        commands = [i["command"] for i in data["items"]]
+        self.assertNotIn("NewPass123", json.dumps(data))
+        self.assertEqual(commands.count("********"), 2, commands)
+        # Retroactive re-mask of a legacy unmasked row.
+        with app.connect() as c:
+            c.execute(
+                "INSERT INTO session_commands(session_id,username,"
+                "connection_name,host,protocol,command,masked,ts,"
+                "epoch) VALUES('legacy','op','box','h','ssh',"
+                "'mysql --password=legacysecret',0,'',0)")
+            changed = app.remask_session_commands(c)
+            row = c.execute(
+                "SELECT command FROM session_commands "
+                "WHERE session_id='legacy'").fetchone()
+            c.commit()
+        self.assertGreaterEqual(changed, 1)
+        self.assertNotIn("legacysecret", row[0])
+        self.assertIn("********", row[0])

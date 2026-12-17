@@ -23,7 +23,7 @@ for one person and poor for a team: shared passwords in files, no
 central audit, no recording, no revocation. Raw Guacamole gives you
 browser sessions but a minimal management experience. MosGate is the
 missing middle: a proper connection centre with folders, inheritance,
-filters and tabs — plus the enterprise controls a team actually needs.
+search and tabs — plus the enterprise controls a team actually needs.
 
 ## Screenshots (Midnight Teal dark theme, demo data)
 
@@ -31,9 +31,9 @@ filters and tabs — plus the enterprise controls a team actually needs.
 |---|---|
 | ![Recordings](screenshots/recordings.png) | ![RBAC profiles](screenshots/rbac-profiles.png) |
 
-| Reports with charts | Import (mRemoteNG / CSV / .rdp) |
+| Reports with charts | Import / Export (Manage -> Data, per user) |
 |---|---|
-| ![Reports](screenshots/reports.png) | ![Import](screenshots/import.png) |
+| ![Reports](screenshots/reports.png) | ![Import / Export](screenshots/import-export.png) |
 
 | Live sessions & shadowing | Session command log |
 |---|---|
@@ -97,13 +97,16 @@ filters and tabs — plus the enterprise controls a team actually needs.
 - **In-browser playback**, raw `.guac` download, and **MP4 export**
   (queued conversion with progress/cancel; 720p Efficient default).
 - **Session command log** for SSH/Telnet: timestamped completed
-  command lines, searchable, CSV export — password-prompt input is
-  masked and secret-looking assignments redacted.
+  command lines, searchable, CSV export — passwords are never
+  stored: prompt answers and inline secrets show only as fixed
+  `********` asterisks.
 - RDP quality presets (Efficient default / Balanced / Quality) shrink
   sessions and recordings.
 
 ### Management & monitoring
-- **Import** beside Export: mRemoteNG XML (`confCons.xml`), CSV with
+- **Import / Export** in Manage -> Data, per user: export is
+  scoped to your own/visible connections (all = Super Admin only,
+  credentials never exported); import mRemoteNG XML (`confCons.xml`), CSV with
   template download (MosGate's own export round-trips), and `.rdp`
   files — preview with per-item new/duplicate/unsupported/invalid,
   dedupe options, private to the importer by default. mRemoteNG
@@ -167,6 +170,11 @@ permission gates, masking, and the MP4 renderer.
 
 ## Changelog
 
+- **1.2.2** — split/fullscreen console flicker fixed (stable sizing,
+  one settled resize, fullscreen toolbar overlays); filter toolbar
+  removed, Import / Export moved to Manage -> Data and scoped per
+  user; session-log passwords stored only as fixed `********`
+  (prompt answers and inline secrets), stored rows re-masked.
 - **1.2.1** — import paste auto-detect fix.
 - **1.2.0** — session shadowing, SFTP file transfer, MP4 export,
   macros/scheduled commands, anomaly alerts, session command log,
