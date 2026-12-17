@@ -1,0 +1,2834 @@
+<!doctype html>
+<html lang="en" data-theme="midnight-teal">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MosGate</title><link rel="icon" type="image/png" href="/favicon.png">
+<script src="/guacamole-common.min.js"></script>
+<style>
+/* MosSuite design tokens — shared with MosNIC / MosVM. */
+:root{color-scheme:light;--mosnic-bg:#f1f5f9;--mosnic-surface:#ffffff;
+--mosnic-surface-muted:#f8fafc;--mosnic-text:#0f172a;--mosnic-muted:#64748b;
+--mosnic-border:#e2e8f0;--mosnic-accent:#0d9488;--mosnic-on-accent:#ffffff;
+--mosnic-focus:#0d9488;--mosnic-shadow:rgba(15,23,42,.08);
+--bg:var(--mosnic-bg);--card:var(--mosnic-surface);--ink:var(--mosnic-text);
+--muted:var(--mosnic-muted);--line:var(--mosnic-border);--accent:var(--mosnic-accent);
+--warn:#b45309;--bad:#b42318;--ok:#067647;--topbar:#0b1220;--topbar-ink:#f1f5f9}
+html[data-theme="midnight-teal"]{color-scheme:dark;--mosnic-bg:#0f172a;--mosnic-surface:#1e293b;
+--mosnic-surface-muted:#16233a;--mosnic-text:#f1f5f9;--mosnic-muted:#94a3b8;
+--mosnic-border:#334155;--mosnic-accent:#14b8a6;--mosnic-on-accent:#042f2e;
+--mosnic-focus:#14b8a6;--mosnic-shadow:rgba(0,0,0,.4);--warn:#fbbf24;--bad:#f87171;--ok:#34d399}
+html[data-theme="daylight"]{--mosnic-bg:#ffffff;--mosnic-surface:#f8fafc;
+--mosnic-surface-muted:#f1f5f9;--mosnic-text:#0f172a;--mosnic-muted:#475569;
+--mosnic-border:#e2e8f0;--mosnic-accent:#0d9488;--mosnic-on-accent:#ffffff;
+--mosnic-focus:#0d9488;--mosnic-shadow:rgba(15,23,42,.08);--topbar:#ffffff;--topbar-ink:#0f172a}
+html[data-theme="graphite-violet"]{color-scheme:dark;--mosnic-bg:#111827;--mosnic-surface:#1f2937;
+--mosnic-surface-muted:#182234;--mosnic-text:#f9fafb;--mosnic-muted:#9ca3af;
+--mosnic-border:#374151;--mosnic-accent:#8b5cf6;--mosnic-on-accent:#ffffff;
+--mosnic-focus:#8b5cf6;--mosnic-shadow:rgba(0,0,0,.45);--warn:#fbbf24;--bad:#f87171;--ok:#34d399;
+--topbar:#0b1120}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background:var(--bg);color:var(--ink);font-size:13.5px}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+a{color:var(--accent)}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--mosnic-surface-muted);
+color:var(--ink);border-radius:8px;padding:7px 10px;font-size:12.5px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--mosnic-focus);outline-offset:1px}
+textarea{min-height:70px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:650}
+label.check{display:flex;gap:7px;align-items:center;color:var(--ink);font-size:13px;margin:8px 0}
+label.check input{width:auto}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;
+padding:6px 11px;font-weight:700;font-size:12.5px;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--mosnic-on-accent)}
+.btn.danger{color:var(--bad)}.btn.danger-solid{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:4px 9px;font-size:11.5px}
+.chip{white-space:nowrap;border:1px solid var(--line);background:var(--mosnic-surface-muted);
+color:var(--muted);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700}
+.chip.active{background:rgba(20,184,166,.16);border-color:var(--accent);color:var(--accent)}
+.chip.ok{color:var(--ok);border-color:var(--ok)}
+.chip.bad{color:var(--bad);border-color:var(--bad)}
+button.chip:hover{border-color:var(--accent)}
+.tag{white-space:nowrap;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:800;
+background:rgba(100,116,139,.18);color:var(--muted);text-transform:uppercase}
+.tag.rdp{background:rgba(96,165,250,.18);color:#60a5fa}
+.tag.ssh{background:rgba(52,211,153,.16);color:var(--ok)}
+.tag.vnc{background:rgba(167,139,250,.18);color:#a78bfa}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(13,148,136,.14);
+color:var(--accent);font-size:11.5px;font-weight:700;white-space:nowrap}
+.pill.warn{background:rgba(251,191,36,.16);color:var(--warn)}
+.pill.bad{background:rgba(248,113,113,.16);color:var(--bad)}
+.pill.grey{background:var(--mosnic-surface-muted);color:var(--muted)}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.bar{height:5px;background:var(--mosnic-surface-muted);border:1px solid var(--line);
+border-radius:99px;overflow:hidden;min-width:52px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar i.hot{background:#f59e0b}.bar i.crit{background:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;
+padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr.clickable{cursor:pointer}tbody tr.clickable:hover{background:rgba(20,184,166,.05)}
+tr.sel{background:rgba(20,184,166,.09)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;
+margin-bottom:13px;box-shadow:0 1px 3px var(--mosnic-shadow)}
+.card h3{margin:0;font-size:14px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card-head p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.notice{background:rgba(13,148,136,.12);border:1px solid var(--accent);padding:11px 14px;
+border-radius:12px;margin:12px 0;font-size:12.5px;line-height:1.55}
+.error{background:rgba(248,113,113,.12);border:1px solid var(--bad);color:var(--bad);
+padding:11px 14px;border-radius:12px;margin:12px 0;font-size:12.5px;line-height:1.55}
+.warnbox{background:rgba(251,191,36,.12);border:1px solid var(--warn);padding:11px 14px;
+border-radius:12px;margin:12px 0;font-size:12.5px;line-height:1.55}
+.empty{text-align:center;padding:34px 18px;color:var(--muted);line-height:1.65}
+.empty b{color:var(--ink);font-size:15px;display:block;margin-bottom:6px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.actions{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap;align-items:center}
+.kv{display:grid;grid-template-columns:118px 1fr;gap:7px 10px;font-size:12.5px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.tabs{display:flex;gap:5px;margin:12px 0;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:transparent;border-radius:8px;
+padding:5px 10px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.tabs button.active{background:var(--accent);color:var(--mosnic-on-accent);border-color:var(--accent)}
+.badge{background:#f59e0b;color:#451a03;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:800}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.dot.bad{background:var(--bad)}.dot.warn{background:#f59e0b}.dot.grey{background:#64748b}
+.theme{display:flex;background:var(--mosnic-surface-muted);border:1px solid var(--line);
+border-radius:12px;padding:3px}
+.theme button{border:0;background:transparent;color:var(--muted);padding:6px 9px;
+border-radius:9px;font-size:11.5px;font-weight:750;white-space:nowrap}
+.theme button.active{background:var(--accent);color:var(--mosnic-on-accent)}
+/* login / setup — MosSuite auth card, round mo-icon */
+.authwrap{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.authcard{width:min(430px,94vw);background:var(--card);border:1px solid var(--line);
+border-radius:18px;padding:30px 28px;box-shadow:0 12px 40px var(--mosnic-shadow)}
+.authcard .logo{width:96px;height:96px;padding:8px;background:#e8ebee;border-radius:50%;object-fit:contain;object-position:center;display:block;box-sizing:border-box;
+margin:0 auto 12px;box-shadow:0 0 0 2px var(--line)}
+.authcard h1{margin:0;text-align:center;font-size:26px;letter-spacing:-.02em}
+.authcard .sub{text-align:center;color:var(--muted);font-size:12.5px;margin:5px 0 8px;line-height:1.55}
+.authcard .btn.primary{width:100%;padding:11px;margin-top:16px;font-size:14px}
+.authcard .theme{margin:18px auto 0;width:fit-content}
+.authfoot{text-align:center;color:var(--muted);font-size:11.5px;margin-top:14px}
+/* MosSuite shell */
+.shell{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.topbar{display:flex;gap:12px;align-items:center;background:var(--topbar);color:var(--topbar-ink);
+padding:8px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;flex:0 0 auto}
+.topbar .brand{display:flex;gap:10px;align-items:center;flex:0 0 auto}
+.topbar .brand img{width:44px;height:44px;flex:0 0 auto;padding:4px;background:#e8ebee;border-radius:50%;object-fit:contain;object-position:center;display:block;box-sizing:border-box;box-shadow:0 0 0 1px var(--line)}
+.topbar .brand b{font-size:16px}.topbar .brand div div{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.topbar input.search{flex:1;max-width:560px;min-width:180px}
+.topbar .spacer{flex:1}
+.avatar{width:38px;height:38px;border-radius:50%;border:1px solid var(--accent);background:var(--accent);
+color:var(--mosnic-on-accent);font-weight:800;font-size:13px;flex:0 0 auto}
+.attention{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 16px;font-size:12.5px;
+background:rgba(251,191,36,.13);border-bottom:1px solid var(--warn);flex:0 0 auto}
+.attention b{color:var(--warn)}
+.attention .spacer{flex:1}
+.a1{display:grid;grid-template-columns:252px minmax(0,1fr) 326px;flex:1 1 auto;min-height:0}
+.a1.sidebar-collapsed{grid-template-columns:58px minmax(0,1fr) 326px}
+.a1.inspector-collapsed{grid-template-columns:252px minmax(0,1fr) 44px}
+.a1.sidebar-collapsed.inspector-collapsed{grid-template-columns:58px minmax(0,1fr) 44px}
+.a1>*{min-height:0;min-width:0}
+.tree{background:var(--topbar);color:var(--topbar-ink);border-right:1px solid var(--line);
+padding:12px 11px;font-size:13px;height:100%;overflow-y:auto;overflow-x:hidden}
+html[data-theme="daylight"] .tree{background:#f8fafc}
+.tree-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.tree-head b{font-size:13px}
+.iconbtn{flex:0 0 auto;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);
+background:transparent;color:inherit;font-size:14px;line-height:1}
+.iconbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tree button.tree-sec-head{display:flex;align-items:center;gap:5px;width:100%;margin:15px 0 4px;
+padding:3px 8px;border:0;background:transparent;color:var(--muted);font-size:10.5px;
+font-weight:700;text-transform:uppercase;letter-spacing:.07em;text-align:left;border-radius:6px}
+.tree button.tree-sec-head:hover{color:var(--accent);background:rgba(20,184,166,.10)}
+.tree button.manage-group-head{margin:8px 0 2px;padding-left:14px;font-size:10.5px}
+.tree-sec-chev{flex:0 0 auto;width:12px;text-align:center;font-size:10px;line-height:1}
+.tree-sec-body[hidden]{display:none}
+.tree .trow{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent;
+color:inherit;text-align:left;padding:5px 8px;border-radius:8px;font-size:12.5px;line-height:1.35;cursor:pointer}
+.tree .trow:hover{background:rgba(20,184,166,.12)}
+.tree .trow.sel{background:rgba(20,184,166,.20);color:var(--accent);font-weight:700}
+.tree .trow.dim{opacity:.35}
+.tree .tlabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .cnt{color:var(--muted);font-size:11px}
+.tree .trow .mini{display:none;gap:2px}
+.tree .trow:hover .mini{display:inline-flex}
+.tree .mini button{border:0;background:transparent;color:var(--muted);padding:1px 4px;font-size:11px;border-radius:5px}
+.tree .mini button:hover{color:var(--accent);background:rgba(20,184,166,.15)}
+.tree .folder-kids{margin-left:13px;border-left:1px solid var(--line);padding-left:4px}
+.tree .tagchips{display:flex;flex-wrap:wrap;gap:5px;padding:2px 4px}
+.tree .note{color:var(--muted);font-size:11.5px;padding:3px 8px;line-height:1.5}
+.sidebar-collapsed .tree{padding:12px 6px}
+.sidebar-collapsed .tree-head b,.sidebar-collapsed .tree-sec-head,.sidebar-collapsed .tlabel,
+.sidebar-collapsed .tree .tag,.sidebar-collapsed .tree .cnt,.sidebar-collapsed .tree .note,
+.sidebar-collapsed .tree .tagchips,.sidebar-collapsed .tree .mini{display:none!important}
+.sidebar-collapsed .tree .trow{justify-content:center;padding:8px 2px}
+.sidebar-collapsed .tree .folder-kids{margin-left:0;border-left:0;padding-left:0}
+.sidebar-collapsed .tree-sec-body{display:block!important}
+.main{padding:12px 14px 10px;min-width:0;height:100%;display:flex;flex-direction:column;gap:10px}
+.headerstats{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:46vw;padding-bottom:2px}
+.hstat{flex:0 0 auto;border:1px solid var(--line);background:rgba(148,163,184,.10);border-radius:9px;padding:3px 9px;line-height:1.25;white-space:nowrap}
+.hstat span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;font-weight:750;letter-spacing:.05em}
+.hstat strong{font-size:14px}.hstat small{color:var(--muted);font-size:10px;margin-left:5px}
+#snippetsMenuFixed{position:fixed;z-index:95}
+.permgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.assignbox{border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-height:210px;overflow-y:auto}
+.reportkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.reportkpi{background:var(--mosnic-surface-muted);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.reportkpi strong{display:block;font-size:21px;color:var(--accent)}
+.reportkpi span{font-size:10.5px;color:var(--muted);text-transform:uppercase;font-weight:750;letter-spacing:.05em}
+.chartcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:12px}
+.chartcard h4{margin:0 0 8px;font-size:13px}
+@media(max-width:1100px){.headerstats{order:7;flex-basis:100%;max-width:none}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 13px;min-width:0}
+.kpi span{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.06em}
+.kpi strong{display:block;font-size:22px;margin:2px 0 1px}
+.kpi small{color:var(--muted);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filterbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;flex:0 0 auto}
+.filterbar select,.filterbar input{width:auto;flex:0 1 auto;min-width:110px}
+.filterbar input[type="search"]{flex:1 1 150px}
+.viewchips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+#centre{flex:1 1 auto;min-height:80px;display:flex;flex-direction:column;min-width:0}
+[hidden]{display:none!important}
+#centreManage{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px}
+#centreSessions{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.sesstabs{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+align-items:center;margin-bottom:8px;flex:0 0 auto;padding-bottom:2px;scrollbar-width:thin}
+.sesstab{flex:0 0 auto;cursor:pointer;user-select:none}
+.sesstab .tabrec{color:#f87171;font-size:10px;font-weight:800;white-space:nowrap}
+.sesstab.active .tabrec{color:inherit}
+.sesstab .tabnorec{opacity:.75;font-size:10px;font-weight:700;white-space:nowrap}
+.sesstab .tabstate{opacity:.8;font-size:10px;font-weight:700;text-transform:capitalize}
+.sesstab .tabmenu-btn{border:0;background:transparent;color:inherit;padding:0 1px;font-size:12px;line-height:1}
+#tabMenu{position:fixed;z-index:90}
+.inspectbtn{border:0;background:transparent;color:var(--muted);padding:0 2px;font-size:12px;flex:0 0 auto}
+.inspectbtn:hover{color:var(--accent)}
+.sesstab{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line);
+background:var(--mosnic-surface-muted);color:var(--muted);border-radius:9px;padding:6px 10px;
+font-size:12px;font-weight:700;max-width:380px}
+.sesstab .tlabel{max-width:190px}
+.sesstab .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sesstab.active{background:var(--accent);border-color:var(--accent);color:var(--mosnic-on-accent)}
+.sesstab .x{border:0;background:transparent;color:inherit;padding:0 1px;font-size:13px;line-height:1}
+.sesstools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#sessionPanes{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#sessionPanes.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.sesspane{display:none;flex-direction:column;border:1px solid var(--line);border-radius:12px;
+overflow:hidden;background:#000;min-height:0;min-width:0}
+.sesspane.shown{display:flex}
+.sesspane.focused{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.winbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:6px 11px;font-size:11.5px;
+background:var(--topbar);color:var(--topbar-ink);border-bottom:1px solid var(--line);flex:0 0 auto}
+.winbar .rec{color:#f87171;font-weight:800;white-space:nowrap}
+.winbar .norec{color:var(--muted,#94a3b8);font-weight:700;white-space:nowrap}
+.winbar .rec i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;
+margin-right:5px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.winbar .spacer{flex:1}
+.winbar button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:7px;
+padding:3px 8px;font-size:11.5px;font-weight:700}
+.winbar button:hover{border-color:var(--accent);color:var(--accent)}
+.viewport{flex:1 1 auto;min-height:0;overflow:auto;background:#000;position:relative;outline:none}
+.viewport:focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.viewport .guac{display:block;position:relative;z-index:0;isolation:isolate}
+.sessoverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+background:rgba(2,6,23,.72);color:#e2e8f0;padding:20px;text-align:center;z-index:3}
+.sessoverlay .box{max-width:460px;line-height:1.6}
+.sessoverlay .actions{justify-content:center}
+.listwrap{flex:1 1 auto;min-height:0;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.listwrap table th{position:sticky;top:0;background:var(--card);z-index:2}
+.insp{border-left:1px solid var(--line);background:var(--card);padding:14px;height:100%;overflow-y:auto}
+.insp h2{margin:0;font-size:15px;word-break:break-word}
+.insp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.insp-title{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.insp-rail-label{display:none;color:var(--muted);font-size:10.5px;font-weight:700;
+text-transform:uppercase;letter-spacing:.12em;writing-mode:vertical-rl;margin:10px auto 0}
+.inspector-collapsed .insp{padding:10px 5px;overflow:hidden}
+.inspector-collapsed .insp-head{flex-direction:column;justify-content:flex-start;margin-bottom:0}
+.inspector-collapsed .insp-title{display:none}
+.inspector-collapsed .insp-rail-label{display:block}
+.inspector-collapsed #inspectorContent{display:none}
+.quickactions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.quickactions .btn{text-align:center}
+#bottom{flex:0 0 auto;height:196px;display:flex;flex-direction:column}
+#bottom.bottom-collapsed{height:auto}
+.pane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:var(--topbar);
+color:var(--topbar-ink);border:1px solid var(--line);border-radius:12px;padding:10px 13px}
+html[data-theme="daylight"] .pane{background:var(--card);color:var(--ink)}
+.pane-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap;flex:0 0 auto}
+.pane-head b{font-size:12.5px}
+.pane-head select,.pane-head input{width:auto;min-width:100px;padding:4px 8px}
+.pane-head input[type="search"]{flex:1 1 130px}
+.pane .log{flex:1 1 auto;min-height:0;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;
+line-height:1.85;overflow-y:auto;margin-top:7px;white-space:pre-wrap;word-break:break-word}
+.pane .log .sev-warn{color:var(--warn)}.pane .log .sev-error,.pane .log .sev-critical{color:var(--bad)}
+#bottom.bottom-collapsed .log,#bottom.bottom-collapsed .pane-filters{display:none}
+.statusbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:5px 16px;font-size:11.5px;
+color:var(--muted);background:var(--mosnic-surface-muted);border-top:1px solid var(--line);flex:0 0 auto}
+.statusbar b{color:var(--ink)}.statusbar .spacer{flex:1}
+.menuwrap{position:relative;display:inline-block}
+.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:70;width:max-content;min-width:190px;
+max-width:min(300px,calc(100vw - 16px));background:var(--card);border:1px solid var(--line);
+border-radius:10px;padding:4px;box-shadow:0 10px 28px var(--mosnic-shadow)}
+.menu button,.menu a{display:block;width:100%;text-align:left;border:0;background:transparent;
+color:var(--ink);padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;
+text-decoration:none;white-space:nowrap}
+.menu button:hover,.menu a:hover{background:rgba(20,184,166,.12)}
+.menu button.danger{color:var(--bad)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menu .menu-note{padding:5px 10px;color:var(--muted);font-size:11.5px;white-space:normal;line-height:1.5}
+.modalback{position:fixed;inset:0;background:rgba(2,6,23,.62);z-index:90;
+display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{width:min(480px,94vw);max-height:92dvh;overflow-y:auto;background:var(--card);
+border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.modal h3{margin:0 0 8px;font-size:16px}
+.modal.wide{width:min(760px,96vw)}
+.modal p{color:var(--muted);line-height:1.6;font-size:13px;margin:0 0 6px}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--card);border:1px solid var(--accent);border-left:5px solid var(--accent);
+color:var(--ink);border-radius:11px;padding:11px 14px;font-size:12.5px;max-width:min(420px,90vw);
+box-shadow:0 10px 30px var(--mosnic-shadow);line-height:1.5}
+.toast.err{border-color:var(--bad);border-left-color:var(--bad)}
+.toast.warn{border-color:var(--warn);border-left-color:var(--warn)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
+border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:11px}
+.filters input,.filters select{width:auto;flex:1;min-width:125px}
+.filters input[type="search"]{flex:2;min-width:170px}
+.pager{display:flex;gap:8px;align-items:center;margin-top:10px}
+pre.output{background:#020617;color:#a7f3d0;border:1px solid var(--line);border-radius:12px;
+padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.55;
+white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto}
+.popout{display:flex;flex-direction:column;height:100dvh;background:var(--bg)}
+.popout .sesspane{display:flex;flex:1 1 auto;border:0;border-radius:0}
+@media(max-width:1240px){.a1{grid-template-columns:222px minmax(0,1fr) 290px}
+.a1.sidebar-collapsed{grid-template-columns:58px minmax(0,1fr) 290px}
+.a1.inspector-collapsed{grid-template-columns:222px minmax(0,1fr) 44px}
+.a1.sidebar-collapsed.inspector-collapsed{grid-template-columns:58px minmax(0,1fr) 44px}
+}
+@media(max-width:900px){.a1,.a1.sidebar-collapsed,.a1.inspector-collapsed,
+.a1.sidebar-collapsed.inspector-collapsed{grid-template-columns:minmax(0,1fr);
+grid-template-rows:auto auto minmax(0,1fr)}
+.tree{max-height:20dvh;border-right:0;border-bottom:1px solid var(--line)}
+.insp{border-left:0;border-bottom:1px solid var(--line);max-height:26dvh}
+.sidebar-collapsed .tree .tlabel,.sidebar-collapsed .tree-sec-head{display:flex!important}
+.sidebar-collapsed .tree .tlabel{display:block!important}
+#sessionPanes.split{grid-template-columns:minmax(0,1fr)}
+.formgrid{grid-template-columns:1fr}.topbar input.search{order:6;flex-basis:100%;max-width:none}
+#bottom{height:150px}}
+</style></head>
+<body>
+<div id="app"><div class="authwrap"><div class="authcard" style="text-align:center">
+<img class="logo" src="/icon.png" alt="Mo"><h1>MosGate</h1>
+<p class="sub"><span class="spin"></span> Loading…</p></div></div></div>
+<div id="modalRoot"></div><div id="toasts" aria-live="polite"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const THEMES=[['daylight','Daylight'],['midnight-teal','Midnight Teal'],['graphite-violet','Graphite Violet']];
+function applyTheme(t){if(!THEMES.some(x=>x[0]===t))t='midnight-teal';
+ document.documentElement.dataset.theme=t;try{localStorage.setItem('mosgate-theme',t)}catch(e){}
+ $$('.theme button').forEach(b=>b.classList.toggle('active',b.dataset.theme===t));}
+try{applyTheme(localStorage.getItem('mosgate-theme')||'midnight-teal')}catch(e){applyTheme('midnight-teal')}
+function themeSwitcher(){const cur=document.documentElement.dataset.theme;
+ return `<div class="theme" role="group" aria-label="Theme">${THEMES.map(([v,l])=>
+ `<button type="button" data-theme="${v}" class="${v===cur?'active':''}">${l}</button>`).join('')}</div>`;}
+document.addEventListener('click',e=>{const b=e.target.closest('.theme button');
+ if(b)applyTheme(b.dataset.theme);});
+
+/* Pop-out console window: /console/<connection_id> auto-connects standalone. */
+const POPOUT_ID=(()=>{const m=location.pathname.match(/^\/console\/([^/]+)\/?$/);
+ return m?decodeURIComponent(m[1]):null;})();
+
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const S={status:null,user:null,connections:[],folders:[],vault:[],views:[],snippets:[],
+ selectedId:null,inspectorTab:'details',manage:null,showList:false,
+ filters:{protocol:'',status:'',owner:'',folder_id:'',q:'',tag:''},
+ checked:new Set(),sessions:new Map(),activeSess:null,split:false,splitSess:null,
+ sidebarCollapsed:lsGet('mosgate-sidebar',false),inspectorCollapsed:lsGet('mosgate-inspector',false),
+ treeSections:lsGet('mosgate-tree-sections',{}),folderOpen:lsGet('mosgate-folders-open',{}),
+ bottomCollapsed:lsGet('mosgate-bottom-collapsed',false),
+ logFilters:{range:'24h',user:'',severity:'',q:''},logAuto:true,logTimer:null,
+ auditFilters:{from:'',to:'',user:'',host:'',protocol:'',severity:'',q:'',page:1,per:50},
+ recFilters:{user:'',host:'',protocol:'',from:'',to:''},
+ telegram:null,help:null,loginTotp:false,modalOpen:false,statusTimer:null,
+ historyCache:{},manageData:{},profiles:[],permissions:[],reportCfg:null,reportData:null};
+const hasPerm=p=>(S.user?.permissions||[]).includes(p);
+const canWrite=()=>hasPerm('connections.manage');
+/* Self-service (1.1.2): create + manage OWN private objects. */
+const canCreateConn=()=>canWrite()||hasPerm('connections.create.own');
+const canCreateFolder=()=>hasPerm('folders.manage')||hasPerm('folders.create.own');
+const canCreateCred=()=>hasPerm('vault.manage')||hasPerm('vault.create.own');
+const canSeeVault=()=>hasPerm('vault.view')||canCreateCred();
+const isMine=o=>!!o?.mine;
+const minePill=o=>isMine(o)?' <span class="pill" title="Created by you — private unless an administrator shares it">Mine</span>':'';
+const isSuperAdmin=()=>S.user?.role==='Super Admin'||S.user?.profile_name==='Super Admin';
+const canRecordings=()=>hasPerm('recordings.view');
+const connById=id=>S.connections.find(c=>String(c.id)===String(id));
+const folderById=id=>S.folders.find(f=>String(f.id)===String(id));
+const selected=()=>connById(S.selectedId);
+const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return isNaN(d)?String(v):d.toLocaleString()};
+const fmtBytes=n=>{n=+n||0;if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';
+ if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'};
+const asList=(d,key)=>Array.isArray(d)?d:(d&&Array.isArray(d[key])?d[key]:(d&&Array.isArray(d.items)?d.items:[]));
+function toast(msg,kind=''){const t=document.createElement('div');
+ t.className='toast '+kind;t.textContent=msg;$('#toasts').appendChild(t);
+ setTimeout(()=>t.remove(),kind==='err'?8000:4500);}
+async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',
+ headers:{'Content-Type':'application/json'},...opts});
+ let d=null;try{d=await r.json()}catch(e){}
+ if(!r.ok){const err=new Error((d&&d.error)||('Request failed ('+r.status+')'));
+  err.status=r.status;err.data=d;throw err;}
+ return d;}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b??{})});
+const put=(p,b)=>api(p,{method:'PUT',body:JSON.stringify(b??{})});
+const del=(p,b)=>api(p,{method:'DELETE',body:b?JSON.stringify(b):undefined});
+async function busy(btn,fn){if(btn){btn.disabled=true;btn.dataset.label=btn.innerHTML;
+ btn.innerHTML='<span class="spin"></span> Working…';}
+ try{return await fn()}finally{if(btn&&btn.isConnected){btn.disabled=false;
+ btn.innerHTML=btn.dataset.label||btn.innerHTML;}}}
+function openModal(html,wide){S.modalOpen=true;
+ $('#modalRoot').innerHTML=`<div class="modalback"><div class="modal${wide?' wide':''}" role="dialog" aria-modal="true">${html}</div></div>`;
+ const back=$('.modalback');back.addEventListener('mousedown',e=>{if(e.target===back)closeModal();});
+ const f=back.querySelector('input:not([type=checkbox]):not([type=radio]),textarea,select,button.btn.primary,button');
+ if(f)setTimeout(()=>f.focus(),30);return back;}
+function closeModal(){S.modalOpen=false;$('#modalRoot').innerHTML='';
+ const s=S.sessions?.get(S.activeSess);
+ if(s&&s.state==='connected')setTimeout(()=>s.viewport?.focus(),30);}
+function confirmModal(title,body,confirmLabel='Delete'){return new Promise(res=>{
+ const back=openModal(`<h3>${esc(title)}</h3><p>${body}</p>
+ <div class="actions"><button class="btn danger-solid" id="cfYes">${esc(confirmLabel)}</button>
+ <button class="btn" id="cfNo">Cancel</button></div>`);
+ back.querySelector('#cfYes').onclick=()=>{closeModal();res(true);};
+ back.querySelector('#cfNo').onclick=()=>{closeModal();res(false);};});}
+const healthDot=st=>`<span class="dot ${st==='online'?'':st==='degraded'?'warn':st==='offline'?'bad':'grey'}"></span>`;
+const protoTag=p=>`<span class="tag ${esc(p)}">${esc(p)}</span>`;
+const initials=u=>{const n=(u?.display_name||u?.username||'?').trim();
+ return n.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();};
+
+/* ---------- boot / auth ---------- */
+async function boot(){try{S.status=await api('/api/status');}
+ catch(e){$('#app').innerHTML=`<div class="authwrap"><div class="authcard">
+  <img class="logo" src="/icon.png" alt="Mo"><h1>MosGate</h1>
+  <div class="error">Could not reach the MosGate service: ${esc(e.message)}</div>
+  <button class="btn primary" onclick="location.reload()">Retry</button></div></div>`;return;}
+ if(S.status.setup_required)return renderSetup();
+ if(!S.status.authenticated)return renderLogin();
+ S.user=S.status.user;await enterApp();}
+function authShell(title,sub,inner){return `<div class="authwrap"><div class="authcard">
+ <img class="logo" src="/icon.png" alt="Mo"><h1>MosGate</h1>
+ <p class="sub">${sub}</p>${inner}${themeSwitcher()}
+ <div class="authfoot">MosGate ${esc(S.status?.version||'')} · MosSuite</div></div></div>`;}
+function renderSetup(err=''){$('#app').innerHTML=authShell('Setup',
+ `First-run setup — create the Super Admin account.`,
+ `${err?`<div class="error">${esc(err)}</div>`:''}
+ <form id="setupForm">
+  <label>Username</label><input name="username" required autocomplete="username">
+  <label>Display name</label><input name="display_name" required autocomplete="name">
+  <label>Password (minimum 10 characters)</label>
+  <input name="password" type="password" required minlength="10" autocomplete="new-password">
+  <label>Confirm password</label>
+  <input name="confirm" type="password" required minlength="10" autocomplete="new-password">
+  <button class="btn primary" type="submit">Create Super Admin</button>
+ </form>`);
+ $('#setupForm').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  const d=Object.fromEntries(new FormData(f));
+  if(d.password.length<10)return renderSetup('Password must be at least 10 characters.');
+  if(d.password!==d.confirm)return renderSetup('Passwords do not match.');
+  await busy(f.querySelector('button[type=submit]'),async()=>{try{
+   await post('/api/setup',{username:d.username.trim(),
+    display_name:d.display_name.trim(),password:d.password});
+   toast('Super Admin created.');
+   S.status=await api('/api/status');
+   if(S.status.authenticated){S.user=S.status.user;await enterApp();}
+   else renderLogin('Super Admin created — please sign in.');
+  }catch(err2){renderSetup(err2.message);}});}; }
+function renderLogin(msg=''){clearInterval(S.statusTimer);clearInterval(S.logTimer);
+ $('#app').innerHTML=authShell('Sign in',
+ '',
+ `${msg?`<div class="${/expired|invalid|failed|incorrect|required/i.test(msg)?'error':'notice'}">${esc(msg)}</div>`:''}
+ <form id="loginForm">
+  <label>Username</label><input name="username" required autocomplete="username">
+  <label>Password</label><input name="password" type="password" required autocomplete="current-password">
+  <div id="totpRow" ${S.loginTotp?'':'hidden'}>
+   <label>Authenticator code</label>
+   <input name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code or recovery code">
+  </div>
+  <button class="btn primary" type="submit">Sign in</button>
+ </form>`);
+ if(S.loginTotp)setTimeout(()=>$('#loginForm [name=totp]')?.focus(),30);
+ $('#loginForm').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  const d=Object.fromEntries(new FormData(f));
+  await busy(f.querySelector('button[type=submit]'),async()=>{try{
+   const r=await post('/api/login',{username:d.username.trim(),password:d.password,
+    totp:(d.totp||'').trim()});
+   S.loginTotp=false;
+   S.status=await api('/api/status');S.user=S.status.user||r.user;await enterApp();
+  }catch(err){if(err.data?.totp_required)S.loginTotp=true;
+   renderLogin(err.message);
+   const u=$('#loginForm [name=username]');if(u)u.value=d.username;}});}; }
+async function logout(){try{await post('/api/logout')}catch(e){}
+ for(const s of S.sessions.values())teardownSession(s,false);
+ S.sessions.clear();S.user=null;S.status=await api('/api/status').catch(()=>S.status);
+ renderLogin('Signed out.');}
+
+/* ---------- shell ---------- */
+async function enterApp(){
+ if(POPOUT_ID)return renderPopout();
+ renderShell();
+ await refreshAll().catch(e=>toast(e.message,'err'));
+ loadHelp();if(isSuperAdmin())loadTelegramSummary();
+ clearInterval(S.statusTimer);
+ S.statusTimer=setInterval(()=>{if(S.user&&!document.hidden)
+  refreshStatus().catch(()=>{});},30000);
+ startLogTimer();}
+async function refreshAll(){
+ const [conns,folders,vault,views,snippets,profiles]=await Promise.all([
+  api('/api/connections'),api('/api/folders').catch(()=>[]),
+  canSeeVault()?api('/api/vault').catch(()=>[]):Promise.resolve([]),
+  api('/api/me/views').catch(()=>[]),
+  hasPerm('snippets.use')||hasPerm('snippets.manage')
+   ?api('/api/snippets').catch(()=>[]):Promise.resolve([]),
+  (hasPerm('profiles.manage')||hasPerm('users.manage')||
+   hasPerm('assignments.manage'))
+   ?api('/api/profiles').catch(()=>[]):Promise.resolve([])]);
+ S.connections=asList(conns,'connections');S.folders=asList(folders,'folders');
+ S.vault=asList(vault,'credentials').length?asList(vault,'credentials'):asList(vault,'vault');
+ S.views=asList(views,'views');S.snippets=asList(snippets,'snippets');
+ S.profiles=asList(profiles,'profiles');S.permissions=profiles.permissions||S.permissions;
+ if(S.selectedId&&!connById(S.selectedId))S.selectedId=null;
+ renderSidebar();renderFilterBar();renderCentre();renderInspector();}
+async function refreshStatus(){S.status=await api('/api/status');
+ if(S.status.user)S.user=S.status.user;
+ renderTopChips();renderBanner();renderKpis();renderStatusbar();}
+function renderShell(){
+ $('#app').innerHTML=`<div class="shell">
+ <header class="topbar">
+  <div class="brand"><img src="/icon.png" alt="Mo"><div><b>MosGate</b></div></div>
+  <input class="search" id="globalSearch" type="search" autocomplete="off"
+   placeholder="Search connections, folders, tags, owners…  (Ctrl+K)" aria-label="Global search">
+  <span id="headerStats" class="headerstats" aria-label="Key figures"></span>
+  <span class="spacer"></span>
+  <span id="themeSlot">${themeSwitcher()}</span>
+  ${canCreateConn()?`<button class="btn primary" data-act="new-connection">+ New connection</button>`:''}
+  <span class="menuwrap"><button class="avatar" data-act="user-menu" title="${esc(S.user?.display_name||S.user?.username||'')}">${esc(initials(S.user))}</button>
+   <span id="userMenu"></span></span>
+ </header>
+ <div id="banner"></div>
+ <div class="a1 ${S.sidebarCollapsed?'sidebar-collapsed':''} ${S.inspectorCollapsed?'inspector-collapsed':''}" id="a1grid">
+  <aside class="tree" id="sidebar" aria-label="Connections"></aside>
+  <main class="main">
+   <div class="filterbar" id="filterbar"></div>
+   <section id="centre">
+    <div class="sesstabs" id="sesstabs"></div>
+    <div id="centreSessions">
+     <div id="sessionPanes"></div>
+     <div class="listwrap" id="listwrap" hidden></div>
+    </div>
+    <div id="centreManage" hidden></div>
+   </section>
+   <section id="bottom" class="${S.bottomCollapsed?'bottom-collapsed':''}">
+    <div class="pane">
+     <div class="pane-head">
+      <button class="iconbtn" data-act="toggle-bottom" title="Collapse / expand log">${S.bottomCollapsed?'▸':'▾'}</button>
+      <b>Session &amp; audit log — pinned, scrolls independently</b>
+      <span class="pane-filters row" style="margin-left:auto">
+       <select id="logRange" aria-label="Log range">
+        ${[['1h','Last hour'],['24h','Last 24 hours'],['7d','Last 7 days'],['30d','Last 30 days']]
+         .map(([v,l])=>`<option value="${v}" ${S.logFilters.range===v?'selected':''}>${l}</option>`).join('')}
+       </select>
+       <input id="logUser" placeholder="User" value="${esc(S.logFilters.user)}" aria-label="Log user filter">
+       <select id="logSeverity" aria-label="Log severity">
+        <option value="">Severity: All</option>
+        ${['info','warn','error','critical'].map(v=>`<option ${S.logFilters.severity===v?'selected':''}>${v}</option>`).join('')}
+       </select>
+       <input id="logQ" type="search" placeholder="Free text…" value="${esc(S.logFilters.q)}" aria-label="Log text filter">
+       <label class="check" style="margin:0;color:inherit"><input type="checkbox" id="logAuto" ${S.logAuto?'checked':''}> Auto-refresh</label>
+       <a class="btn sm" id="logExport" href="#" download>Export</a>
+      </span>
+     </div>
+     <div class="log" id="auditLog">Loading audit log…</div>
+    </div>
+   </section>
+  </main>
+  <aside class="insp" id="inspector" aria-label="Inspector"></aside>
+ </div>
+ <footer class="statusbar" id="statusbar"></footer>
+ </div>`;
+ renderTopChips();renderBanner();renderKpis();renderStatusbar();renderSidebar();
+ renderFilterBar();renderCentre();renderInspector();loadAuditLog();
+ const gs=$('#globalSearch');
+ gs.addEventListener('input',()=>{S.filters.q=gs.value.trim();renderSidebar();renderCentreList();});
+ gs.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();const m=filteredConnections()[0]||matchConnections(gs.value)[0];
+   if(m){openConnection(m);}else toast('No matching connection.','warn');}
+  if(e.key==='Escape'){gs.value='';S.filters.q='';renderSidebar();renderCentreList();}});
+ for(const [id,key] of [['logRange','range'],['logUser','user'],['logSeverity','severity'],['logQ','q']]){
+  $('#'+id).addEventListener('change',e=>{S.logFilters[key]=e.target.value;loadAuditLog();});
+  if(id==='logUser'||id==='logQ')$('#'+id).addEventListener('input',e=>{
+   S.logFilters[key]=e.target.value;debounceLog();});}
+ $('#logAuto').addEventListener('change',e=>{S.logAuto=e.target.checked;startLogTimer();});}
+let logDebounce=null;function debounceLog(){clearTimeout(logDebounce);
+ logDebounce=setTimeout(loadAuditLog,450);}
+function startLogTimer(){clearInterval(S.logTimer);
+ if(S.logAuto)S.logTimer=setInterval(()=>{if(S.user&&!document.hidden&&!S.bottomCollapsed)
+  loadAuditLog(true);},15000);}
+function renderTopChips(){renderKpis();}
+function renderBanner(){const el=$('#banner');if(!el)return;const st=S.status||{};
+ const att=st.attention||[];const disk=canRecordings()?(st.recordings_disk||{}):{};
+ const dismissed=sessionStorage.getItem('mosgate-banner-dismissed')==='1';
+ if(dismissed||(!att.length&&!disk.warning)){el.innerHTML='';return;}
+ const parts=att.map(a=>`${esc(a.name)} ${esc(a.status)}${a.health_ms!=null?' ('+esc(a.health_ms)+' ms)':''}`);
+ if(disk.warning)parts.push(`recordings disk ${esc(disk.used_mb)} / ${esc(disk.cap_mb)} MB — approaching cap`);
+ el.innerHTML=`<div class="attention"><span>⚠</span><span><b>Needs attention:</b> ${parts.join(' · ')}</span>
+ <span class="spacer"></span>
+ <button class="btn sm" data-act="dismiss-banner">Dismiss</button></div>`;}
+function renderKpis(){const el=$('#headerStats');if(!el)return;const st=S.status||{};
+ const c=st.counts||{};const gw=st.gateway||{};
+ const total=c.connections??S.connections.length,online=c.online??0;
+ const pct=total?Math.round(online/total*100):0;
+ const protos={};for(const s of S.sessions.values())protos[s.protocol]=(protos[s.protocol]||0)+1;
+ const protoSub=Object.entries(protos).map(([p,n])=>n+' '+p.toUpperCase()).join(' · ')||'no live tabs';
+ el.innerHTML=`<span class="chip ${gw.ok?'ok':'bad'}" title="${esc(gw.detail||'')}">● Gateway ${gw.ok?'healthy':'down'}</span>
+ <span class="hstat" title="Hosts online"><span>Hosts online</span><strong>${online}</strong><small>${pct}% of ${total} · ${c.degraded??0} degraded · ${c.offline??0} offline</small></span>
+ <span class="hstat" title="Active sessions"><span>Active sessions</span><strong>${c.active_sessions??S.sessions.size}</strong><small>${esc(protoSub)}</small></span>
+ <span class="hstat" title="Approvals — workflow is Stage 2"><span>Approvals</span><strong>${c.approvals??0}</strong><small>Stage 2</small></span>
+ ${canRecordings()?`<span class="hstat" title="Recordings last 7 days — Super Admin only"><span>Recordings 7d</span><strong>${c.recordings_7d??0}</strong><small>Super Admin only</small></span>`:''}
+ ${c.anomalies_open!=null?`<span class="hstat" title="Open anomaly alerts — Super Admin only"><span>Anomalies</span><strong>${c.anomalies_open}</strong><small>Super Admin only</small></span>`:''}`;}
+function renderStatusbar(){const el=$('#statusbar');if(!el)return;const st=S.status||{};
+ const gw=st.gateway||{};const disk=canRecordings()?(st.recordings_disk||{}):{};
+ el.innerHTML=`<span>Gateway: <b>${gw.ok?'healthy':'down'}</b>${gw.detail?' · '+esc(gw.detail):''}</span>
+ <span>Role: <b>${esc(S.user?.role||'—')}</b></span>
+ <span>MFA: <b>${S.user?.totp_enabled?'TOTP on':'TOTP off'}</b></span>
+ <span>Recording: <b>${isSuperAdmin()?(S.user?.record_own_sessions?'my sessions on (opted in)':'Super Admin off by default'):'always on for my role'}</b></span>
+ ${disk.cap_mb?`<span>Recordings disk: <b>${esc(disk.used_mb)} / ${esc(disk.cap_mb)} MB</b></span>`:''}
+ <span class="spacer"></span><span>MosGate ${esc(st.version||'')}</span>`;}
+
+/* ---------- filtering ---------- */
+function matchConnections(q){q=(q||'').toLowerCase();if(!q)return S.connections;
+ return S.connections.filter(c=>[c.name,c.hostname,c.username,c.created_by,c.protocol,
+  ...(c.tags||[]),folderById(c.folder_id)?.name].join(' ').toLowerCase().includes(q));}
+function filteredConnections(){const f=S.filters;
+ return S.connections.filter(c=>
+  (!f.protocol||c.protocol===f.protocol)&&
+  (!f.status||c.health_status===f.status)&&
+  (!f.owner||c.created_by===f.owner)&&
+  (!f.folder_id||String(c.folder_id)===String(f.folder_id))&&
+  (!f.tag||(c.tags||[]).includes(f.tag))&&
+  (!f.q||matchConnections(f.q).includes(c)));}
+function filtersActive(){return Object.values(S.filters).some(Boolean);}
+
+/* ---------- sidebar ---------- */
+function section(id,title,body){const open=S.treeSections[id]!==false;
+ return `<button class="tree-sec-head" data-act="toggle-section" data-id="${id}">
+  <span class="tree-sec-chev">${open?'▾':'▸'}</span>${esc(title)}</button>
+  <div class="tree-sec-body" ${open?'':'hidden'}>${body}</div>`;}
+function connRow(c,indent){const match=!filtersActive()||filteredConnections().includes(c);
+ return `<div class="trow ${String(S.selectedId)===String(c.id)?'sel':''} ${match?'':'dim'}"
+  data-act="select-conn" data-id="${esc(c.id)}" title="${esc(c.name)} — click to open in a tab (Alt+click: inspect only)"
+  ${indent?'style="padding-left:14px"':''}>
+  ${healthDot(c.health_status)}<span class="tlabel">${c.favourite?'★ ':''}${esc(c.name)}${minePill(c)}</span>
+  ${protoTag(c.protocol)}
+  <button class="inspectbtn" data-act="inspect-conn" data-id="${esc(c.id)}"
+   title="Inspect ${esc(c.name)} without connecting">ⓘ</button></div>`;}
+function folderTree(parentId,depth){let html='';
+ const kids=S.folders.filter(f=>String(f.parent_id||'')===String(parentId||''));
+ for(const f of kids){const open=S.folderOpen[f.id]!==false;
+  const conns=S.connections.filter(c=>String(c.folder_id)===String(f.id));
+  html+=`<div class="trow" data-act="select-folder" data-id="${esc(f.id)}" title="Folder ${esc(f.name)}">
+   <span data-act="toggle-folder" data-id="${esc(f.id)}" style="flex:0 0 auto">${open?'▾':'▸'}</span>
+   <span class="tlabel"><b>${esc(f.name)}</b>${minePill(f)}</span><span class="cnt">${conns.length}</span>
+   <span class="mini">
+    ${canCreateConn()&&(canWrite()||isMine(f))?`<button data-act="new-connection" data-folder="${esc(f.id)}" title="New connection in folder">+</button>`:''}
+    ${f.can_edit?`<button data-act="edit-folder" data-id="${esc(f.id)}" title="Edit folder">✎</button>
+    <button data-act="delete-folder" data-id="${esc(f.id)}" title="Delete folder">✕</button>`:''}</span>
+  </div>`;
+  if(open)html+=`<div class="folder-kids">${folderTree(f.id,depth+1)}${conns.map(c=>connRow(c)).join('')}</div>`;}
+ return html;}
+function renderSidebar(){const el=$('#sidebar');if(!el)return;
+ const recent=[...S.connections].filter(c=>c.last_session_at)
+  .sort((a,b)=>String(b.last_session_at).localeCompare(String(a.last_session_at))).slice(0,6);
+ const favs=S.connections.filter(c=>c.favourite);
+ const unfiled=S.connections.filter(c=>!c.folder_id||!folderById(c.folder_id));
+ const tags={};for(const c of S.connections)for(const t of c.tags||[])tags[t]=(tags[t]||0)+1;
+ const manageGroups=[
+  ['sessions','Sessions & recordings',[
+   ...(hasPerm('sessions.shadow')?[['live','👁','Live sessions']]:[]),
+   ...(canRecordings()?[['recordings','●','Recordings']]:[]),
+   ...(hasPerm('sessionlog.view')?[['sessionlog','⌨','Session log']]:[])]],
+  ['access','Access',[
+   ...(canSeeVault()?[['vault','🔒','Vault & credentials']]:[]),
+   ...(hasPerm('users.manage')?[['users','👥','Users']]:[]),
+   ...(hasPerm('profiles.manage')?[['profiles','🛡','RBAC profiles']]:[])]],
+  ['monitoring','Monitoring',[
+   ...(hasPerm('audit.view')?[['audit','▦','Audit']]:[]),
+   ...(hasPerm('reports.view')?[['reports','📊','Reports']]:[]),
+   ...(hasPerm('anomalies.view')?[['anomalies','⚠','Anomaly alerts']]:[]),
+   ...(hasPerm('macros.manage.own')?[['macros','▶','Macros']]:[])]],
+  ['integrations','Integrations',[
+   ...(isSuperAdmin()?[['telegram','✈','Telegram alerts'],
+    ['syslog','⇪','Log streaming']]:[])]],
+  ['system','System',[['settings','⚙','Settings'],
+   ...(S.help?[['help','?','Help']]:[])]]]
+  .filter(([, ,items])=>items.length);
+ el.innerHTML=`
+ <div class="tree-head"><b>« Connections</b>
+  <span class="row">${canCreateFolder()?`<button class="iconbtn" data-act="new-folder" title="New folder">+</button>`:''}
+  <button class="iconbtn" data-act="toggle-sidebar" title="Collapse sidebar to icon rail">${S.sidebarCollapsed?'»':'«'}</button></span></div>
+ ${section('recent','Recent',recent.length?recent.map(c=>connRow(c)).join(''):'<div class="note">No sessions yet.</div>')}
+ ${section('favourites','Favourites',favs.length?favs.map(c=>connRow(c)).join(''):'<div class="note">Star a connection to pin it here.</div>')}
+ ${section('folders','Folders',
+   (S.folders.length?folderTree(null,0):'')+
+   (unfiled.length?`<div class="note" style="text-transform:uppercase;font-size:10px;letter-spacing:.06em">Unfiled</div>`+unfiled.map(c=>connRow(c)).join(''):'')+
+   (!S.connections.length&&!S.folders.length?canCreateConn()?'<div class="note">No connections yet — use + New connection to add your own private host, or ask an administrator to link shared hosts to you.</div>':'<div class="note">No hosts are linked to you yet — ask an administrator to link hosts to your user or profile.</div>':''))}
+ ${section('tags','Tags',Object.keys(tags).length?`<div class="tagchips">${Object.entries(tags)
+   .sort().map(([t,n])=>`<button class="chip ${S.filters.tag===t?'active':''}" data-act="filter-tag" data-id="${esc(t)}">${esc(t)} <span class="cnt">${n}</span></button>`).join('')}</div>`
+   :'<div class="note">No tags yet.</div>')}
+ ${section('manage','Manage',manageGroups.map(([gid,glabel,items])=>{
+   const activeHere=items.some(([id])=>S.manage===id);
+   const open=activeHere||S.treeSections['manage-'+gid]!==false;
+   return `<button class="tree-sec-head manage-group-head" data-act="toggle-section"
+     data-id="manage-${gid}" aria-expanded="${open}">
+     <span class="tree-sec-chev">${open?'▾':'▸'}</span>${esc(glabel)}</button>
+    <div class="tree-sec-body manage-group" ${open?'':'hidden'}>${items.map(([id,ico,label])=>
+     `<div class="trow ${S.manage===id?'sel':''}" data-act="manage" data-id="${id}" style="padding-left:22px">
+      <span style="flex:0 0 auto;width:18px;text-align:center">${ico}</span>
+      <span class="tlabel">${label}</span></div>`).join('')}</div>`;}).join(''))}
+ ${section('sync','Sync sources',`<div class="note">Inventory sync sources<br>
+   <span class="pill grey">Stage 2</span> <span class="muted">not connected yet</span></div>`)}`;
+}
+
+/* ---------- filter bar ---------- */
+function renderFilterBar(){const el=$('#filterbar');if(!el)return;const f=S.filters;
+ const owners=[...new Set(S.connections.map(c=>c.created_by).filter(Boolean))].sort();
+ const ownerOpts=[...(S.user?.username?[[S.user.username,'Mine ('+S.user.username+')']]:[]),
+  ...owners.filter(o=>o!==S.user?.username)];
+ const sel=(id,label,opts,val)=>`<select id="${id}" aria-label="${label}">
+  <option value="">${label}: All</option>${opts.map(o=>{
+   const [v,l]=Array.isArray(o)?o:[o,o];
+   return `<option value="${esc(v)}" ${String(val)===String(v)?'selected':''}>${esc(l)}</option>`;}).join('')}</select>`;
+ el.innerHTML=`
+ ${sel('fProtocol','Protocol',['rdp','ssh','vnc','telnet'],f.protocol)}
+ ${sel('fStatus','Status',['online','degraded','offline','unknown'],f.status)}
+ ${sel('fOwner','Owner',ownerOpts,f.owner)}
+ ${sel('fFolder','Folder',S.folders.map(x=>[x.id,x.name]),f.folder_id)}
+ <input id="fQ" type="search" placeholder="Free text…" value="${esc(f.q)}" aria-label="Filter text">
+ <span class="viewchips">${S.views.map(v=>`<span class="chip">
+   <button data-act="apply-view" data-id="${esc(v.id)}" style="border:0;background:transparent;color:inherit;font:inherit;padding:0">Saved: ${esc(v.name)}</button>
+   <button data-act="delete-view" data-id="${esc(v.id)}" title="Delete saved view" style="border:0;background:transparent;color:inherit;padding:0 0 0 4px">×</button></span>`).join('')}
+  <button class="chip" data-act="save-view">+ Save view</button></span>
+ <button class="btn sm" data-act="clear-filters">Clear</button>
+ <span class="menuwrap"><button class="btn sm" data-act="bulk-menu">Bulk ▾</button><span id="bulkMenu"></span></span>
+ <span class="row" style="flex-wrap:nowrap">${canCreateConn()?`<button class="btn sm" data-act="import">Import</button>`:''}<button class="btn sm" data-act="export-csv">Export</button></span>
+ <button class="btn sm ${S.showList?'primary':''}" data-act="toggle-list" title="Show filtered connections as a table">${S.showList?'Sessions':'List'}</button>
+ <span class="muted small">${filteredConnections().length} of ${S.connections.length} shown${S.checked.size?' · '+S.checked.size+' selected':''}</span>`;
+ const bind=(id,key)=>{const n=$('#'+id);if(n)n.addEventListener('change',e=>{
+  S.filters[key]=e.target.value;renderSidebar();renderFilterBar();renderCentreList();});};
+ bind('fProtocol','protocol');bind('fStatus','status');bind('fOwner','owner');bind('fFolder','folder_id');
+ $('#fQ').addEventListener('input',e=>{S.filters.q=e.target.value.trim();
+  const gs=$('#globalSearch');if(gs)gs.value=S.filters.q;renderSidebar();renderCentreList();});}
+
+/* ---------- inspector ---------- */
+function policyText(p){if(!p)return '—';const bits=[isSuperAdmin()?(S.user?.record_own_sessions?'Record ✓ (opted in)':'Not recorded (Super Admin default)'):'Record ✓'];
+ bits.push(p.disable_copy?'Copy off':'Copy on');bits.push(p.disable_paste?'Paste off':'Paste on');
+ if(p.read_only)bits.push('Read-only');
+ if(p.session_minutes)bits.push(p.session_minutes+' min limit');
+ return bits.join(' · ');}
+function renderInspector(){const el=$('#inspector');if(!el)return;const c=selected();
+ const head=`<div class="insp-head"><span class="insp-title">Inspector</span>
+  ${c?`<span class="pill ${c.health_status==='online'?'':c.health_status==='degraded'?'warn':c.health_status==='offline'?'bad':'grey'}">
+   ${esc(c.health_status||'unknown')}${c.health_ms!=null?' · '+esc(c.health_ms)+' ms':''}</span>`:''}
+  <button class="iconbtn" data-act="toggle-inspector" title="Collapse inspector">${S.inspectorCollapsed?'«':'»'}</button></div>
+  <div class="insp-rail-label">Inspector</div>`;
+ if(!c){el.innerHTML=head+`<div id="inspectorContent">
+  <div class="empty"><b>No connection selected</b>Pick a connection in the tree to see its details, policy and history.</div>
+  ${telegramSummaryHtml()}</div>`;return;}
+ const folder=folderById(c.folder_id);
+ const credName=c.credential_name||S.vault.find(v=>String(v.id)===String(c.effective_credential_id))?.name;
+ const inherited=c.effective_credential_id&&String(c.effective_credential_id)!==String(c.credential_id||'');
+ const tab=S.inspectorTab;
+ let body='';
+ if(tab==='details')body=`<dl class="kv">
+  <dt>Name</dt><dd><b>${esc(c.name)}</b></dd>
+  <dt>Protocol</dt><dd>${protoTag(c.protocol)} ${esc(c.port||'')}
+   ${c.protocol==='rdp'&&c.options?.security?'· '+esc(String(c.options.security).toUpperCase()):''}</dd>
+  ${c.protocol==='rdp'?`<dt>RDP quality</dt><dd>${esc((c.effective_rdp_quality||'efficient')[0].toUpperCase()+(c.effective_rdp_quality||'efficient').slice(1))}
+   <span class="muted small">(${esc(c.rdp_quality_source||'default')}; applies next session)</span></dd>`:''}
+  <dt>Address</dt><dd class="mono">${esc(c.hostname||'—')}</dd>
+  <dt>Username</dt><dd>${esc(c.username||'—')}${c.domain?' @ '+esc(c.domain):''}</dd>
+  <dt>Folder</dt><dd>${esc(folder?.name||'Unfiled')}</dd>
+  <dt>Latency</dt><dd>${c.health_ms!=null?esc(c.health_ms)+' ms':'—'}
+   <span class="muted small">${c.health_checked_at?'checked '+esc(fmtDate(c.health_checked_at)):''}</span></dd>
+  <dt>Credential</dt><dd>${credName?'🔒 Vault: '+esc(credName):'<span class="muted">none set</span>'}
+   ${inherited?`<div class="muted small">inherited from ${esc(folder?.name||'folder')}</div>`:''}</dd>
+  <dt>Tags</dt><dd>${(c.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' ')||'—'}</dd>
+  <dt>Owner</dt><dd>${esc(c.created_by||'—')}${minePill(c)}</dd>
+  <dt>Last session</dt><dd>${esc(fmtDate(c.last_session_at))}</dd>
+  ${c.notes?`<dt>Notes</dt><dd>${esc(c.notes)}</dd>`:''}
+  <dt>Visibility</dt><dd class="small">${c.visible_to_all?'Visible to all users':(c.assignments||[]).length?esc(c.assignments.map(a=>a.label+' ('+a.subject_type+')').join(', ')):'Linked users/profiles only'}</dd>
+  <dt>RBAC</dt><dd class="small">Recordings &amp; Telegram Super-Admin-only · profile: ${esc(S.user?.profile_name||S.user?.role||'')}</dd>
+  <dt>Policy</dt><dd class="small">${esc(policyText(c.policy))}</dd></dl>`;
+ else if(tab==='policy')body=`<dl class="kv">
+  <dt>Recording</dt><dd>All non-Super-Admin sessions recorded (no opt-out); Super Admin off by default, opt-in in Settings. Recordings Super-Admin-only, gzip at rest, mouse movement excluded for new sessions. Audit metadata is logged even for unrecorded Super Admin sessions.</dd>
+  ${c.protocol==='rdp'?`<dt>RDP quality</dt><dd>${esc(c.effective_rdp_quality||'efficient')} (${esc(c.rdp_quality_source||'default')})</dd>`:''}
+  <dt>Clipboard copy</dt><dd>${c.policy?.disable_copy?'Disabled':'Allowed'}</dd>
+  <dt>Clipboard paste</dt><dd>${c.policy?.disable_paste?'Disabled':'Allowed'}</dd>
+  <dt>Read-only</dt><dd>${c.policy?.read_only?'Yes — input blocked':'No'}</dd>
+  <dt>Session limit</dt><dd>${c.policy?.session_minutes?esc(c.policy.session_minutes)+' minutes':'Server default'}</dd>
+  <dt>Credential</dt><dd>${credName?'🔒 '+esc(credName)+(inherited?' (inherited from '+esc(folder?.name||'folder')+')':' (set on connection)'):'None — you may be prompted by the host'}</dd>
+  <dt>Folder policy</dt><dd class="small">${folder?esc(policyText(folder.policy)):'—'}</dd></dl>
+  <p class="muted small" style="line-height:1.6">Effective policy is inherited folder → connection; connection overrides win.</p>`;
+ else body=`<div id="inspHistory"><span class="spin"></span> Loading history…</div>`;
+ el.innerHTML=head+`<div id="inspectorContent">
+ <h2>${esc(c.name)}</h2>
+ <div class="tabs">${['details','policy','history'].map(t=>
+  `<button data-act="insp-tab" data-id="${t}" class="${tab===t?'active':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+ ${body}
+ <div class="quickactions">
+  <button class="btn primary" data-act="connect" data-id="${esc(c.id)}">Connect</button>
+  <button class="btn" data-act="wol" data-id="${esc(c.id)}" ${c.options?.mac?'':'disabled title="Set a MAC address on the connection first"'}>Wake-on-LAN</button>
+  <button class="btn" data-act="health" data-id="${esc(c.id)}">Health check</button>
+  <button class="btn" data-act="popout" data-id="${esc(c.id)}">Pop-out ↗</button>
+  ${c.can_edit?`<button class="btn" data-act="edit-connection" data-id="${esc(c.id)}">Edit</button>
+  ${canCreateConn()?`<button class="btn" data-act="duplicate" data-id="${esc(c.id)}">Duplicate</button>`:''}
+  <button class="btn danger" data-act="delete-connection" data-id="${esc(c.id)}">Delete</button>`:''}
+  <button class="btn" data-act="toggle-fav" data-id="${esc(c.id)}">${c.favourite?'★ Favourite':'☆ Favourite'}</button>
+ </div>
+ ${telegramSummaryHtml()}
+ </div>`;
+ if(tab==='history')loadHistory(c);}
+function telegramSummaryHtml(){if(!isSuperAdmin())return '';const t=S.telegram;
+ const rules=t?.rules||[];
+ return `<div class="card" style="margin-top:12px"><div class="card-head">
+ <h3>Telegram alerts</h3><button class="btn sm" data-act="manage" data-id="telegram">Configure</button></div>
+ <p>${t?(t.enabled?'On':'Off')+' · '+rules.filter(r=>r.enabled).length+' of '+rules.length+' rule(s) enabled · Super Admin only'
+  :'Super Admin only — off until you add a bot, chat and rules.'}</p></div>`;}
+async function loadTelegramSummary(){if(!isSuperAdmin())return;try{S.telegram=await api('/api/telegram');
+ renderInspector();}catch(e){/* summary stays generic */}}
+async function loadHistory(c){const el=$('#inspHistory');if(!el)return;
+ try{const [recs,aud]=await Promise.all([
+   canRecordings()?api('/api/recordings?host='+encodeURIComponent(c.name)).catch(()=>({items:[]})):Promise.resolve({items:[]}),
+   api('/api/audit?host='+encodeURIComponent(c.name)+'&per=10').catch(()=>({items:[]}))]);
+  if(!el.isConnected)return;
+  const rItems=asList(recs,'items'),aItems=asList(aud,'items');
+  el.innerHTML=`${canRecordings()?`<h3 class="small" style="margin:4px 0">Recent recordings</h3>
+  ${rItems.length?`<table><tbody>${rItems.slice(0,8).map(r=>`<tr>
+   <td>${esc(fmtDate(r.started_at))}</td><td>${esc(r.username||'')}</td>
+   <td>${esc(r.status||'')}</td>
+   <td style="white-space:nowrap">${recordingActions(r,true)}</td></tr>`).join('')}</tbody></table>`
+   :'<p class="muted small">No recordings for this host yet.</p>'}`:''}
+  <h3 class="small" style="margin:12px 0 4px">Recent audit</h3>
+  ${aItems.length?`<div class="mono" style="line-height:1.8">${aItems.map(a=>
+   `${esc(fmtDate(a.ts))} ${esc(a.username||'')} ${esc(a.action||'')} ${esc(a.detail||'')}`).join('<br>')}</div>`
+   :'<p class="muted small">No audit entries for this host yet.</p>'}`;
+ }catch(e){el.innerHTML=`<div class="error">${esc(e.message)}</div>`;}}
+function selectConnection(id){S.selectedId=id;renderSidebar();renderCentreList();renderInspector();}
+
+/* ---------- centre: list + sessions ---------- */
+function renderCentre(){
+ const manage=$('#centreManage'),sess=$('#centreSessions');
+ if(!manage||!sess)return;
+ if(S.manage){manage.hidden=false;sess.hidden=true;renderSessionTabs();renderManage();}
+ else{manage.hidden=true;sess.hidden=false;renderSessionTabs();renderCentreList();}}
+function renderCentreList(){const wrap=$('#listwrap'),panes=$('#sessionPanes');
+ if(!wrap||!panes)return;
+ const show=S.showList||S.sessions.size===0;
+ wrap.hidden=!show;panes.style.display=show?'none':'grid';
+ if(!show)return;
+ const rows=filteredConnections();
+ if(!S.connections.length){wrap.innerHTML=`<div class="empty">
+  <b>No connections yet</b>Add your first RDP, SSH or VNC host and it will appear here and in the tree.<br><br>
+  ${canCreateConn()?`<button class="btn primary" data-act="new-connection">+ New connection</button>`:''}</div>`;return;}
+ if(!rows.length){wrap.innerHTML=`<div class="empty"><b>No connections match the current filters</b>
+  <button class="btn" data-act="clear-filters">Clear filters</button></div>`;return;}
+ wrap.innerHTML=`<table><thead><tr>
+  <th><input type="checkbox" id="checkAll" style="width:auto" aria-label="Select all shown"></th>
+  <th>Name</th><th>Protocol</th><th>Address</th><th>Status</th><th>Folder</th>
+  <th>Tags</th><th>Owner</th><th>Last session</th><th></th></tr></thead><tbody>
+ ${rows.map(c=>`<tr class="clickable ${String(S.selectedId)===String(c.id)?'sel':''}" data-row="${esc(c.id)}">
+  <td><input type="checkbox" class="rowcheck" data-id="${esc(c.id)}" style="width:auto"
+   ${S.checked.has(String(c.id))?'checked':''} aria-label="Select ${esc(c.name)}"></td>
+  <td>${healthDot(c.health_status)} <b>${c.favourite?'★ ':''}${esc(c.name)}</b>${minePill(c)}</td>
+  <td>${protoTag(c.protocol)}</td>
+  <td class="mono">${esc(c.hostname||'')}${c.port?':'+esc(c.port):''}</td>
+  <td>${esc(c.health_status||'unknown')}${c.health_ms!=null?' · '+esc(c.health_ms)+' ms':''}</td>
+  <td>${esc(folderById(c.folder_id)?.name||'—')}</td>
+  <td>${(c.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' ')}</td>
+  <td>${esc(c.created_by||'—')}</td><td>${esc(fmtDate(c.last_session_at))}</td>
+  <td style="white-space:nowrap"><button class="btn sm primary" data-act="connect" data-id="${esc(c.id)}">Connect</button>
+  ${c.can_edit?`<button class="btn sm" data-act="edit-connection" data-id="${esc(c.id)}">Edit</button>`:''}</td>
+ </tr>`).join('')}</tbody></table>`;
+ wrap.querySelectorAll('tr[data-row]').forEach(tr=>{
+  tr.addEventListener('click',e=>{if(e.target.closest('button,input'))return;
+   const c=connById(tr.dataset.row);if(!c)return;
+   if(e.altKey)selectConnection(c.id);else openConnection(c);});});
+ wrap.querySelectorAll('.rowcheck').forEach(cb=>cb.addEventListener('change',()=>{
+  cb.checked?S.checked.add(cb.dataset.id):S.checked.delete(cb.dataset.id);
+  renderFilterBar();}));
+ const all=$('#checkAll');if(all)all.addEventListener('change',()=>{
+  rows.forEach(c=>all.checked?S.checked.add(String(c.id)):S.checked.delete(String(c.id)));
+  renderCentreList();renderFilterBar();});}
+function renderSessionTabs(){const el=$('#sesstabs');if(!el)return;
+ const tabs=[...S.sessions.values()];
+ const sshTabs=tabs.filter(s=>s.protocol==='ssh'&&s.state==='connected');
+ if(!tabs.length&&S.manage){el.innerHTML='';return;}
+ el.innerHTML=tabs.map(s=>`<span class="sesstab ${s.key===S.activeSess?'active':''}"
+   data-act="activate-sess" data-id="${s.key}"
+   title="${esc(s.name)} — ${esc(s.state)}${s.recording?' · recording':' · not recorded'} (right-click for tab actions)">
+   ${healthDot(s.state==='connected'?'online':s.state==='connecting'?'degraded':'offline')}
+   <span class="tlabel">${esc(s.displayName||s.name)}</span>${protoTag(s.protocol)}
+   <span class="tabstate">${esc(s.state)}</span>
+   ${s.recording?'<span class="tabrec">● REC</span>':'<span class="tabnorec">Not recorded</span>'}
+   <button class="tabmenu-btn" data-act="tab-menu" data-id="${s.key}" title="Tab actions">▾</button>
+   <button class="x" data-act="close-sess" data-id="${s.key}" title="Close tab">×</button></span>`).join('')
+  +(tabs.length?`<span class="sesstools">
+   <button class="btn sm ${S.split?'primary':''}" data-act="toggle-split" ${tabs.length<2?'disabled title="Open a second session to split"':''}>Split ▦</button>
+   <button class="btn sm" data-act="popout-active" ${S.activeSess?'':'disabled'}>Pop-out ↗</button>
+   <button class="btn sm" disabled title="Share view-only is Stage 2">Share view-only</button>
+   <button class="btn sm" data-act="broadcast" ${sshTabs.length?'':'disabled title="Needs a connected SSH session"'}>Broadcast</button>
+   <button class="btn sm" data-act="snippets-menu">Snippets ▾</button>
+  </span>`:'<span class="muted small">No open session tabs — click a connection to open it in a tab (Alt+click or ⓘ inspects without connecting).</span>');
+ el.querySelectorAll('.sesstab').forEach(tab=>{
+  tab.addEventListener('contextmenu',e=>{e.preventDefault();
+   showTabMenu(tab.dataset.id,e.clientX,e.clientY);});});
+ const activeTab=el.querySelector('.sesstab.active');
+ if(activeTab)activeTab.scrollIntoView({block:'nearest',inline:'nearest'});
+ /* pane visibility */
+ const panes=$('#sessionPanes');
+ if(panes){panes.classList.toggle('split',S.split&&tabs.length>1);
+  for(const s of tabs){const shown=s.key===S.activeSess||(S.split&&s.key===S.splitSess);
+   s.pane.classList.toggle('shown',shown);
+   s.pane.classList.toggle('focused',s.key===S.activeSess);}}
+ renderCentreList();}
+let sessSeq=0;
+function focusSessionTab(key){const sess=S.sessions.get(key);if(!sess)return false;
+ S.manage=null;S.showList=false;S.activeSess=key;
+ selectConnection(sess.connectionId);renderSidebar();renderCentre();
+ renderSessionTabs();sess.viewport?.focus();return true;}
+function openConnection(c){if(!c)return;
+ /* mRemote behaviour: click opens a tab; if this connection already
+    has a tab, focus it instead of duplicating. The session is added
+    to S.sessions synchronously in connect(), so rapid multi-clicks
+    cannot create duplicates either. */
+ const existing=[...S.sessions.values()]
+  .find(s=>String(s.connectionId)===String(c.id));
+ if(existing){focusSessionTab(existing.key);return;}
+ connect(c);}
+function showTabMenu(key,x,y){const sess=S.sessions.get(key);if(!sess)return;
+ document.getElementById('tabMenu')?.remove();
+ const ended=sess.state==='ended'||sess.state==='error';
+ const menu=document.createElement('div');
+ menu.id='tabMenu';menu.className='menu';
+ menu.style.left=Math.min(x,innerWidth-230)+'px';
+ menu.style.top=Math.min(y,innerHeight-260)+'px';
+ menu.innerHTML=`
+  <div class="menu-note"><b>${esc(sess.displayName||sess.name)}</b><br>
+   ${esc(sess.protocol.toUpperCase())} · ${esc(sess.state)} ·
+   ${sess.recording?'recording':'not recorded'}</div><hr>
+  <button data-act="duplicate-session" data-id="${key}">Duplicate session (new tab)</button>
+  <button data-act="popout-session" data-id="${key}">Pop-out ↗</button>
+  <button data-act="split-with" data-id="${key}">Split with this tab</button>
+  ${ended?`<button data-act="reconnect" data-id="${key}">Reconnect (same tab)</button>`:''}
+  <button data-act="inspect-session" data-id="${key}">Inspect connection</button>
+  <hr><button data-act="close-sess" data-id="${key}" class="danger">${ended?'Close tab':'Disconnect & close tab'}</button>`;
+ document.body.appendChild(menu);}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#tabMenu'))document.getElementById('tabMenu')?.remove();});
+async function closeSessionTab(sess){
+ document.getElementById('tabMenu')?.remove();
+ if(sess.state==='connected'||sess.state==='connecting'){
+  if(!await confirmModal('Disconnect session',
+   `Disconnect <b>${esc(sess.name)}</b> and close its tab?`,
+   'Disconnect'))return;}
+ teardownSession(sess);}
+async function connect(c,opts={}){if(!c)return;
+ if(typeof Guacamole==='undefined'){toast('Guacamole client library failed to load.','err');return;}
+ if(!opts.duplicate&&!opts.reuse&&!POPOUT_ID){
+  const existing=[...S.sessions.values()]
+   .find(s=>String(s.connectionId)===String(c.id));
+  if(existing){focusSessionTab(existing.key);return;}}
+ S.manage=null;S.showList=false;selectConnection(c.id);renderCentre();
+ const reuse=opts.reuse||null;
+ const key=reuse?reuse.key:'s'+(++sessSeq);
+ const pane=reuse?reuse.pane:document.createElement('div');
+ pane.className='sesspane';pane.dataset.key=key;
+ const willRecord=opts.shadowOf?false:(!isSuperAdmin()||!!S.user?.record_own_sessions);
+ pane.innerHTML=`<div class="winbar">
+   ${opts.shadowOf?`<span class="pill warn">👁 Shadowing ${esc(opts.shadowOwner||'')} — ${opts.shadowControl?'you have control':'read-only'}</span>`
+     :willRecord?`<span class="rec"><i></i>REC <span class="rectimer">00:00:00</span></span>`
+     :`<span class="norec">Not recorded <span class="rectimer">00:00:00</span></span>`}
+   <span class="sessname"><b>${esc(c.name)}</b> · ${esc(c.protocol.toUpperCase())} · ${esc(c.hostname||'')}</span>
+   <span class="watchedby" style="display:none;color:#fbbf24;font-weight:800"></span>
+   <span class="res muted"></span>
+   <span class="clip muted">${esc(policyText(c.policy))}</span>
+   <span class="spacer"></span>
+   ${c.protocol==='ssh'&&hasPerm('files.transfer')&&!opts.shadowOf?`<button data-act="files" data-id="${key}" title="SFTP file transfer">Files</button>`:''}
+   ${opts.shadowOf&&hasPerm('sessions.shadow.control')?`<button data-act="shadow-toggle-control" data-id="${key}">${opts.shadowControl?'Release control':'Take control'}</button>`:''}
+   <button data-act="cad" data-id="${key}" title="Send Ctrl+Alt+Del">Ctrl+Alt+Del</button>
+   <button data-act="fullscreen" data-id="${key}" title="Fullscreen">⛶</button>
+   <button data-act="disconnect-sess" data-id="${key}">Disconnect</button></div>
+  <div class="viewport" tabindex="0" aria-label="Session viewport ${esc(c.name)}">
+   <div class="sessoverlay"><div class="box"><span class="spin"></span> Connecting to ${esc(c.name)}…<br>
+   <span class="muted">${willRecord?'Recording is on for this session.':'Not recorded (Super Admin default) — audit metadata is still logged.'}</span></div></div></div>`;
+ const host=POPOUT_ID?$('#popoutHost'):$('#sessionPanes');
+ if(!reuse)host.appendChild(pane);
+ const dupCount=[...S.sessions.values()]
+  .filter(s=>String(s.connectionId)===String(c.id)&&s.key!==key).length;
+ const sess=reuse||{key};
+ if(reuse){try{sess.ro?.disconnect()}catch(e){}
+  try{sess.keyboard?.reset()}catch(e){}
+  try{sess.client?.disconnect()}catch(e){}}
+ Object.assign(sess,{connectionId:c.id,name:c.name,
+  shadowOf:opts.shadowOf||null,shadowControl:!!opts.shadowControl,
+  shadowOwner:opts.shadowOwner||'',
+  displayName:opts.shadowOf?`👁 ${c.name} (${opts.shadowOwner||''})`
+   :dupCount?`${c.name} (${dupCount+1})`:c.name,
+  protocol:c.protocol,policy:c.policy||{},pane,
+  viewport:pane.querySelector('.viewport'),state:'connecting',
+  recording:willRecord,startedAt:Date.now(),client:null,keyboard:null,
+  mouse:null,sessionId:null,lastW:0,lastH:0,lastClipboard:null,
+  keyQueue:[],textQueue:[]});
+ S.sessions.set(key,sess);
+ if(S.split&&S.activeSess&&S.activeSess!==key)S.splitSess=key;
+ S.activeSess=key;renderSessionTabs();renderKpis();
+ const w=Math.max(640,Math.floor(sess.viewport.clientWidth)||1280);
+ const h=Math.max(400,Math.floor(sess.viewport.clientHeight)||800);
+ try{
+  const r=opts.shadowOf
+   ?await post('/api/sessions/'+encodeURIComponent(opts.shadowOf)+'/shadow',
+     {control:!!opts.shadowControl,width:w,height:h})
+   :await post('/api/sessions',{connection_id:c.id,width:w,height:h});
+  sess.sessionId=r.session_id;sess.recording=!!r.recording;
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  const url=`${proto}//${location.host}/ws/session/${encodeURIComponent(r.session_id)}?token=${encodeURIComponent(r.tunnel_token)}`;
+  const tunnel=new Guacamole.WebSocketTunnel(url);
+  const client=new Guacamole.Client(tunnel);sess.client=client;
+  const display=client.getDisplay();const dispEl=display.getElement();
+  dispEl.classList.add('guac');
+  sess.viewport.querySelector('.sessoverlay')?.remove();
+  sess.viewport.appendChild(dispEl);
+  const mouse=new Guacamole.Mouse(dispEl);sess.mouse=mouse;
+  const sendMouse=state=>{if(sess.state!=='connected')return;
+   const scale=display.getScale()||1;
+   client.sendMouseState(new Guacamole.Mouse.State(
+    state.x/scale,state.y/scale,state.left,state.middle,state.right,state.up,state.down));};
+  mouse.onmousedown=mouse.onmouseup=mouse.onmousemove=sendMouse;
+  const keyboard=new Guacamole.Keyboard(sess.viewport);sess.keyboard=keyboard;
+  /* Input while connecting is queued, never silently dropped. */
+  keyboard.onkeydown=ks=>{if(sess.state==='connected')client.sendKeyEvent(1,ks);
+   else if(sess.state==='connecting'&&sess.keyQueue.length<1000)
+    sess.keyQueue.push([1,ks]);return false;};
+  keyboard.onkeyup=ks=>{if(sess.state==='connected')client.sendKeyEvent(0,ks);
+   else if(sess.state==='connecting'&&sess.keyQueue.length<1000)
+    sess.keyQueue.push([0,ks]);};
+  /* Capture phase: Guacamole.Mouse stopPropagation()s mousedown on the
+     display, so a bubble listener on the viewport never fires and
+     clicking the session did not focus it (keyboard went nowhere in
+     the main page; pop-out worked because nothing stole focus). */
+  pane.addEventListener('mousedown',e=>{
+   if(!e.target.closest('.viewport'))return;
+   if(S.activeSess!==sess.key){S.activeSess=sess.key;
+    selectConnection(sess.connectionId);renderSessionTabs();}
+   sess.viewport.focus();},true);
+  pane.addEventListener('touchstart',e=>{
+   if(e.target.closest('.viewport'))sess.viewport.focus();},
+   {capture:true,passive:true});
+  sess.viewport.addEventListener('blur',()=>{
+   try{sess.keyboard?.reset()}catch(e){}});
+  sess.viewport.focus();
+  sess.viewport.addEventListener('paste',e=>{e.preventDefault();
+   const text=(e.clipboardData||window.clipboardData)?.getData('text');
+   if(text)sendClipboard(sess,text);});
+  sess.viewport.addEventListener('focus',async()=>{
+   if(sess.policy.disable_paste||!navigator.clipboard?.readText)return;
+   try{const text=await navigator.clipboard.readText();
+    if(text&&text!==sess.lastClipboard){sess.lastClipboard=text;sendClipboard(sess,text);}}
+   catch(e){/* clipboard permission not granted — paste event still works */}});
+  client.onclipboard=(stream,mimetype)=>{
+   if(sess.policy.disable_copy||!/^text\//.test(mimetype||''))return;
+   const reader=new Guacamole.StringReader(stream);let text='';
+   reader.ontext=t=>{text+=t;};
+   reader.onend=()=>{sess.lastClipboard=text;
+    navigator.clipboard?.writeText(text).catch(()=>{});};};
+  client.onstatechange=state=>{
+   /* 0 idle,1 connecting,2 waiting,3 connected,4 disconnecting,5 disconnected */
+   if(state===3){sess.state='connected';sess.startedAt=Date.now();
+    for(const [down,ks] of sess.keyQueue.splice(0))
+     try{client.sendKeyEvent(down,ks)}catch(e){}
+    for(const q of sess.textQueue.splice(0))sendText(sess,q.text,q.withEnter);
+    /* Never steal focus from a modal or a form field the user is
+       typing in (broadcast/snippets dialogs). */
+    const ae=document.activeElement;
+    if(!S.modalOpen&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))
+     sess.viewport.focus();
+    resizeSession(sess);renderSessionTabs();
+    toast('Connected to '+sess.name+(sess.recording?' — recording on.':' — not recorded (Super Admin default).'));refreshStatus().catch(()=>{});}
+   else if(state===5&&sess.state!=='closed'){sess.state='ended';
+    showSessOverlay(sess,'Session ended.',sess.recording?'The gateway closed this session. The recording has been saved.':'The gateway closed this session. It was not recorded (Super Admin default); audit metadata was logged.');
+    renderSessionTabs();refreshStatus().catch(()=>{});}};
+  client.onerror=status=>{sess.state='error';
+   showSessOverlay(sess,'Connection error',
+    (status&&status.message)||'The gateway reported an error for this session.');
+   renderSessionTabs();};
+  tunnel.onerror=status=>{if(sess.state!=='connected'){sess.state='error';
+   showSessOverlay(sess,'Tunnel error',
+    (status&&status.message)||'Could not reach the MosGate gateway tunnel.');
+   renderSessionTabs();}};
+  sess.ro=new ResizeObserver(()=>{clearTimeout(sess.roT);
+   sess.roT=setTimeout(()=>resizeSession(sess),250);});
+  sess.ro.observe(sess.viewport);
+  client.connect();
+ }catch(e){sess.state='error';
+  showSessOverlay(sess,'Could not start session',e.message);renderSessionTabs();}
+ renderSessionTabs();}
+function showSessOverlay(sess,title,detail){
+ sess.viewport.querySelector('.sessoverlay')?.remove();
+ const ov=document.createElement('div');ov.className='sessoverlay';
+ ov.innerHTML=`<div class="box"><b>${esc(title)}</b><br><span class="muted">${esc(detail)}</span>
+  <div class="actions"><button class="btn primary" data-act="reconnect" data-id="${sess.key}">Reconnect</button>
+  <button class="btn" data-act="close-sess" data-id="${sess.key}">Close tab</button></div></div>`;
+ sess.viewport.appendChild(ov);}
+function resizeSession(sess){if(!sess.client||sess.state!=='connected')return;
+ const w=Math.max(320,Math.floor(sess.viewport.clientWidth));
+ const h=Math.max(240,Math.floor(sess.viewport.clientHeight));
+ /* Fit fixed-size desktops (VNC/RDP) into the viewport; SSH adapts
+    via sendSize below. Mouse handler already divides by scale. */
+ try{const d=sess.client.getDisplay(),dw=d.getWidth(),dh=d.getHeight();
+  if(dw&&dh)d.scale(Math.min(1,w/dw,h/dh));}catch(e){}
+ if(w===sess.lastW&&h===sess.lastH)return;sess.lastW=w;sess.lastH=h;
+ try{sess.client.sendSize(w,h);}catch(e){}
+ const res=sess.pane.querySelector('.res');if(res)res.textContent=w+'×'+h;}
+function sendClipboard(sess,text){if(sess.policy.disable_paste||!sess.client)return;
+ try{const stream=sess.client.createClipboardStream('text/plain');
+  const writer=new Guacamole.StringWriter(stream);
+  writer.sendText(text);writer.sendEnd();}catch(e){}}
+function sendText(sess,text,withEnter){
+ if(!sess.client)return false;
+ if(sess.state==='connecting'){sess.textQueue.push({text,withEnter});
+  return true;}
+ if(sess.state!=='connected')return false;
+ for(const ch of text){if(ch==='\n'){sess.client.sendKeyEvent(1,65293);
+   sess.client.sendKeyEvent(0,65293);continue;}
+  const ks=ch.codePointAt(0);sess.client.sendKeyEvent(1,ks);sess.client.sendKeyEvent(0,ks);}
+ if(withEnter){sess.client.sendKeyEvent(1,65293);sess.client.sendKeyEvent(0,65293);}
+ return true;}
+function teardownSession(sess,rerender=true){sess.state='closed';
+ try{sess.ro?.disconnect()}catch(e){}
+ try{sess.keyboard?.reset()}catch(e){}
+ try{sess.client?.disconnect()}catch(e){}
+ sess.pane.remove();S.sessions.delete(sess.key);
+ if(S.activeSess===sess.key)S.activeSess=[...S.sessions.keys()].pop()||null;
+ if(S.splitSess===sess.key)S.splitSess=null;
+ if(rerender){renderSessionTabs();renderKpis();refreshStatus().catch(()=>{});}}
+setInterval(()=>{for(const s of S.sessions.values()){
+ const el=s.pane.querySelector('.rectimer');if(!el)continue;
+ const secs=Math.max(0,Math.floor((Date.now()-s.startedAt)/1000));
+ el.textContent=[secs/3600,secs/60%60,secs%60]
+  .map(n=>String(Math.floor(n)).padStart(2,'0')).join(':');}},1000);
+
+/* Watched-by banner: poll who is shadowing my sessions. */
+setInterval(async()=>{
+ if(!S.user||POPOUT_ID||!S.sessions.size)return;
+ try{const d=await api('/api/me/shadowed');
+  const byId={};for(const x of d.shadowed||[])byId[x.session_id]=x.watchers;
+  for(const s of S.sessions.values()){
+   const el=s.pane.querySelector('.watchedby');if(!el)continue;
+   const watchers=s.sessionId?byId[s.sessionId]:null;
+   if(watchers&&watchers.length){el.style.display='';
+    el.textContent='👁 Watched by '+watchers.join(', ');}
+   else el.style.display='none';}
+ }catch(e){}},4000);
+/* broadcast + snippets */
+function broadcastModal(){const ssh=[...S.sessions.values()]
+ .filter(s=>s.protocol==='ssh'&&['connected','connecting'].includes(s.state));
+ if(!ssh.length)return toast('No SSH sessions to broadcast to — connect one first.','warn');
+ const back=openModal(`<h3>Broadcast to SSH sessions</h3>
+ <p>The command is typed, followed by Enter, into each selected SSH tab.</p>
+ ${ssh.map(s=>`<label class="check"><input type="checkbox" class="bc-target" value="${s.key}" checked> ${esc(s.name)}${s.state==='connecting'?' (connecting — will send when connected)':''}</label>`).join('')}
+ <label>Command</label><input id="bcCmd" autocomplete="off" placeholder="e.g. uptime">
+ <div class="actions"><button class="btn primary" id="bcSend">Send to selected</button>
+ <button class="btn" data-act="close-modal">Cancel</button></div>`);
+ const send=()=>{const cmd=back.querySelector('#bcCmd').value;
+  const targets=[...back.querySelectorAll('.bc-target:checked')]
+   .map(cb=>S.sessions.get(cb.value)).filter(Boolean);
+  if(!cmd)return toast('Type a command first.','warn');
+  if(!targets.length)return toast('Tick at least one SSH session.','warn');
+  const queued=targets.filter(s=>s.state==='connecting').length;
+  const sent=targets.filter(s=>sendText(s,cmd,true)).length;
+  closeModal();
+  toast('Broadcast sent to '+sent+' SSH session(s)'+
+   (queued?' ('+queued+' queued until connected)':'')+'.');};
+ back.querySelector('#bcSend').onclick=send;
+ back.querySelector('#bcCmd').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();send();}});
+ setTimeout(()=>back.querySelector('#bcCmd')?.focus(),40);}
+function snippetsMenu(btn){const existing=document.getElementById('snippetsMenuFixed');
+ if(existing){existing.remove();return;}
+ /* Fixed-position menu on <body>: the tab strip scrolls horizontally
+    (overflow-x:auto), which clipped the old absolute menu to a
+    1.5px sliver — the button appeared to do nothing. Same escape
+    the tab menu already used. */
+ const menu=document.createElement('div');
+ menu.id='snippetsMenuFixed';menu.className='menu';
+ const ssh=S.sessions.get(S.activeSess);
+ const sshReady=ssh&&ssh.protocol==='ssh'&&ssh.state==='connected';
+ menu.innerHTML=`${S.snippets.length?S.snippets.map(sn=>`<button data-act="insert-snippet" data-id="${esc(sn.id)}"
+   title="Run in active SSH session: ${esc(sn.command)}">${esc(sn.name)}${sn.is_global||sn.global?' (global)':''}</button>`).join('')
+  :'<div class="menu-note">No snippets yet — create your first one.</div>'}
+ ${sshReady?'':'<div class="menu-note">Run needs an active SSH session; you can still create and manage snippets.</div>'}
+ <hr><button data-act="new-snippet">+ New snippet</button>
+ ${S.snippets.length?`<button data-act="manage-snippets">Manage snippets…</button>`:''}`;
+ document.body.appendChild(menu);
+ const r=btn?btn.getBoundingClientRect():{right:innerWidth-16,bottom:60};
+ menu.style.top=Math.min(r.bottom+4,innerHeight-menu.offsetHeight-8)+'px';
+ menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';}
+function snippetEditor(sn){const back=openModal(`<h3>${sn?'Edit':'New'} snippet</h3>
+ <form id="snForm"><label>Name</label><input name="name" required value="${esc(sn?.name||'')}">
+ <label>Command (run in the active SSH session, with Enter)</label>
+ <textarea name="command" required>${esc(sn?.command||'')}</textarea>
+ ${hasPerm('snippets.manage')?`<label class="check"><input type="checkbox" name="is_global" ${(sn?.is_global||sn?.global)?'checked':''}> Global snippet (visible to everyone with snippet access)</label>`:''}
+ <div class="actions"><button class="btn primary" type="submit">Save snippet</button>
+ <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+ back.querySelector('#snForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  d.is_global=!!d.is_global;
+  try{if(sn)await put('/api/snippets/'+encodeURIComponent(sn.id),d);
+   else await post('/api/snippets',d);
+   S.snippets=asList(await api('/api/snippets'),'snippets');closeModal();toast('Snippet saved.');
+  }catch(err){toast(err.message,'err');}};}
+function manageSnippetsModal(){const back=openModal(`<h3>Snippets</h3>
+ ${S.snippets.length?`<table><tbody>${S.snippets.map(sn=>`<tr>
+  <td><b>${esc(sn.name)}</b><div class="mono muted">${esc(sn.command)}</div></td>
+  <td style="white-space:nowrap"><button class="btn sm" data-sn-edit="${esc(sn.id)}">Edit</button>
+  <button class="btn sm danger" data-sn-del="${esc(sn.id)}">Delete</button></td></tr>`).join('')}</tbody></table>`
+ :'<p>No snippets yet.</p>'}
+ <div class="actions"><button class="btn primary" data-act="new-snippet">+ New snippet</button>
+ <button class="btn" data-act="close-modal">Close</button></div>`,true);
+ back.querySelectorAll('[data-sn-edit]').forEach(b=>b.onclick=()=>
+  snippetEditor(S.snippets.find(x=>String(x.id)===b.dataset.snEdit)));
+ back.querySelectorAll('[data-sn-del]').forEach(b=>b.onclick=async()=>{
+  if(!await confirmModal('Delete snippet','Delete this snippet?'))return;
+  try{await del('/api/snippets/'+encodeURIComponent(b.dataset.snDel),{confirm:true});
+   S.snippets=asList(await api('/api/snippets'),'snippets');manageSnippetsModal();
+  }catch(e){toast(e.message,'err');}});}
+
+/* ---------- manage views (centre) ---------- */
+function manageShell(title,sub,inner){return `<div class="card">
+ <div class="card-head"><div><h3>${esc(title)}</h3><p>${sub}</p></div>
+ <button class="btn sm" data-act="close-manage">← Back to sessions</button></div>
+ <div style="margin-top:12px">${inner}</div></div>`;}
+let manageSeq=0;
+async function renderManage(){const el=$('#centreManage');if(!el)return;
+ const view=S.manage;const seq=++manageSeq;
+ el.innerHTML='<div class="card"><span class="spin"></span> Loading…</div>';
+ try{
+  if(view==='recordings'){if(!canRecordings()){el.innerHTML=manageShell('Recordings','',
+    '<div class="error">Recordings are available only to Super Admins.</div>');return;}
+   await renderRecordings(el);}
+  else if(view==='live')await renderLiveSessions(el);
+  else if(view==='sessionlog')await renderSessionLog(el);
+  else if(view==='anomalies')await renderAnomalies(el);
+  else if(view==='macros')await renderMacros(el);
+  else if(view==='vault')await renderVault(el);
+  else if(view==='users')await renderUsers(el);
+  else if(view==='profiles')await renderProfiles(el);
+  else if(view==='audit')await renderAuditView(el);
+  else if(view==='reports')await renderReports(el);
+  else if(view==='settings')await renderSettings(el);
+  else if(view==='telegram'){if(!isSuperAdmin()){el.innerHTML=manageShell('Telegram alerts','',
+    '<div class="error">Telegram is available only to Super Admins.</div>');return;}
+   await renderTelegram(el);}
+  else if(view==='syslog'){if(!isSuperAdmin()){el.innerHTML=manageShell('Log streaming','',
+    '<div class="error">Log streaming configuration is Super Admin only.</div>');return;}
+   await renderSyslog(el);}
+  else if(view==='help')await renderHelp(el);
+ }catch(e){
+  /* One honest error state — never a spinner/retry loop. (1.1.1:
+     async renderers were returned un-awaited, so a 403 left the
+     Loading spinner turning forever, e.g. Settings as Operator.) */
+  if(seq===manageSeq&&S.manage===view)
+   el.innerHTML=manageShell('Error','',`<div class="error">${esc(e.message)}</div>`);}}
+function recordingActions(r,compact){
+ const id=r.session_id||r.id;
+ if(r.state==='recording'||r.status==='active'||r.status==='pending')
+  return '<span class="pill warn">Recording…</span>';
+ if(r.state==='deleted'||r.recording_deleted)
+  return '<span class="pill grey">Deleted by retention</span>';
+ if(r.state==='missing'||r.available===false)
+  return '<span class="pill bad">File missing</span>';
+ return `<button class="btn sm primary" data-act="play-recording" data-id="${esc(id)}"
+   data-name="${esc(r.connection_name||'Recording')}">▶ Play</button>
+  <a class="btn sm" href="/api/recordings/${encodeURIComponent(id)}/download" download>${compact?'.guac':'Download .guac'}</a>
+  ${hasPerm('recordings.export.mp4')?`<button class="btn sm" data-act="mp4-export" data-id="${esc(id)}">Export MP4</button>`:''}
+  ${hasPerm('sessionlog.view')?`<button class="btn sm" data-act="session-commands" data-id="${esc(id)}">Commands</button>`:''}`;}
+function fmtDur(ms){ms=Math.max(0,Math.round(ms||0));const s=Math.floor(ms/1000);
+ return [s/3600,s/60%60,s%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':');}
+let activePlayer=null;
+function stopPlayer(){if(activePlayer){try{activePlayer.abort()}catch(e){}
+ activePlayer=null;}}
+async function playRecording(id,name){
+ stopPlayer();
+ const back=openModal(`<h3>▶ ${esc(name||'Recording')}</h3>
+  <p class="muted small">Playing the session recording in your browser.
+  This is a replay of the screen and keystrokes — the host is not being touched.</p>
+  <div id="playerStage" style="background:#000;border-radius:10px;min-height:320px;
+   display:flex;align-items:center;justify-content:center;overflow:hidden">
+   <span class="muted" id="playerMsg"><span class="spin"></span> Loading recording…</span></div>
+  <div class="row" style="margin-top:12px;align-items:center">
+   <button class="btn primary" id="playerToggle" disabled>⏸ Pause</button>
+   <input type="range" id="playerSeek" min="0" max="1000" value="0" step="1"
+    style="flex:1" aria-label="Seek" disabled>
+   <span class="mono small" id="playerTime">00:00:00 / 00:00:00</span>
+   <a class="btn" href="/api/recordings/${encodeURIComponent(id)}/download" download>Download .guac</a>
+   <button class="btn" id="playerClose">Close</button></div>`,true);
+ const stage=back.querySelector('#playerStage'),msg=back.querySelector('#playerMsg');
+ const toggle=back.querySelector('#playerToggle'),seek=back.querySelector('#playerSeek');
+ const time=back.querySelector('#playerTime');
+ const close=()=>{stopPlayer();closeModal();};
+ back.querySelector('#playerClose').onclick=close;
+ back.addEventListener('mousedown',e=>{if(e.target===back)stopPlayer();});
+ let blob;
+ try{
+  const resp=await fetch('/api/recordings/'+encodeURIComponent(id)+'/stream',
+   {credentials:'same-origin'});
+  if(!resp.ok){let d=null;try{d=await resp.json()}catch(e){}
+   throw new Error((d&&d.error)||('Request failed ('+resp.status+')'));}
+  blob=await resp.blob();
+ }catch(e){msg.textContent='Could not load recording: '+e.message;return;}
+ if(!stage.isConnected)return;
+ if(typeof Guacamole==='undefined'||!Guacamole.SessionRecording){
+  msg.textContent='Playback library failed to load — use Download .guac.';return;}
+ const rec=new Guacamole.SessionRecording(blob);activePlayer=rec;
+ const display=rec.getDisplay(),dispEl=display.getElement();
+ dispEl.style.margin='0 auto';
+ const fit=()=>{try{const dw=display.getWidth(),dh=display.getHeight();
+  if(dw&&dh){const w=stage.clientWidth||960;
+   display.scale(Math.min(1,w/dw,560/dh));
+   stage.style.height=Math.ceil(dh*display.getScale())+'px';}}catch(e){}};
+ const syncUi=()=>{const dur=rec.getDuration(),pos=rec.getPosition();
+  time.textContent=fmtDur(pos)+' / '+fmtDur(dur);
+  if(dur>0&&document.activeElement!==seek)seek.value=Math.round(pos/dur*1000);
+  toggle.textContent=rec.isPlaying()?'⏸ Pause':'▶ Play';};
+ rec.onprogress=()=>{fit();syncUi();};
+ rec.onplay=syncUi;rec.onpause=syncUi;rec.onseek=()=>{fit();syncUi();};
+ rec.onerror=m=>{msg.textContent='Playback error: '+(m||'unknown');};
+ rec.onload=()=>{
+  if(!stage.isConnected){stopPlayer();return;}
+  msg.remove();stage.appendChild(dispEl);fit();
+  toggle.disabled=false;seek.disabled=false;syncUi();
+  rec.play();syncUi();
+  const tick=setInterval(()=>{if(activePlayer!==rec||!stage.isConnected){
+   clearInterval(tick);return;}fit();syncUi();},500);};
+ toggle.onclick=()=>{if(rec.isPlaying())rec.pause();else rec.play();syncUi();};
+ seek.onchange=()=>{const dur=rec.getDuration();
+  if(dur>0)rec.seek(seek.value/1000*dur,()=>syncUi());};}
+async function renderRecordings(el){const f=S.recFilters;
+ const q=new URLSearchParams(Object.entries(f).filter(([,v])=>v)).toString();
+ const d=await api('/api/recordings'+(q?'?'+q:''));const items=asList(d,'items');
+ const disk=S.status?.recordings_disk||{};
+ el.innerHTML=manageShell('Recordings',
+  `<b>Play</b> watches the recording here in your browser. <b>Download .guac</b> saves the raw Guacamole recording file — it is not an MP4 video and won't open in a normal video player. Finished recordings are gzip-compressed at rest (Play/Download decompress automatically); sizes show stored vs original. New recordings exclude mouse movement, so playback shows no cursor motion.`+
+  (disk.cap_mb?` Disk: ${esc(disk.used_mb)} / ${esc(disk.cap_mb)} MB${disk.warning?' — <b>approaching cap</b>':''}.`:''),
+ `<div class="filters">
+   <input id="rUser" placeholder="User" value="${esc(f.user)}">
+   <input id="rHost" placeholder="Host" value="${esc(f.host)}">
+   <select id="rProto"><option value="">Protocol: All</option>
+    ${['rdp','ssh','vnc','telnet'].map(p=>`<option ${f.protocol===p?'selected':''}>${p}</option>`).join('')}</select>
+   <input id="rFrom" type="datetime-local" value="${esc(f.from)}" aria-label="From">
+   <input id="rTo" type="datetime-local" value="${esc(f.to)}" aria-label="To">
+   <button class="btn" id="rApply">Filter</button></div>
+  ${items.length?`<table><thead><tr><th>Started</th><th>Ended</th><th>User</th><th>Connection</th>
+   <th>Protocol</th><th>Status</th><th>Stored size</th><th></th></tr></thead><tbody>
+   ${items.map(r=>`<tr><td>${esc(fmtDate(r.started_at))}</td><td>${esc(fmtDate(r.ended_at))}</td>
+    <td>${esc(r.username||'')}</td><td><b>${esc(r.connection_name||'')}</b></td>
+    <td>${protoTag(r.protocol||'')}</td><td>${esc(r.status||'')}</td>
+    <td style="white-space:nowrap">${esc(fmtBytes(r.recording_stored_bytes??r.recording_bytes))} stored${
+      r.recording_original_bytes&&r.recording_original_bytes>(r.recording_stored_bytes??r.recording_bytes)
+      ?`<div class="muted small">${esc(fmtBytes(r.recording_original_bytes))} original · ${esc(r.recording_saving_pct??0)}% smaller</div>`:''}</td>
+    <td style="white-space:nowrap">${recordingActions(r)}</td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>No recordings match</b>Recordings appear here after the first session.</div>'}`);
+ const jobsEl=document.createElement('div');
+ jobsEl.innerHTML=await mp4JobsHtml();el.appendChild(jobsEl);
+ el.querySelector('#rApply').onclick=()=>{S.recFilters={
+  user:el.querySelector('#rUser').value.trim(),host:el.querySelector('#rHost').value.trim(),
+  protocol:el.querySelector('#rProto').value,from:el.querySelector('#rFrom').value,
+  to:el.querySelector('#rTo').value};renderManage();};}
+/* ---------- 1.2.0: live/shadow, session log, macros, anomalies,
+   files, MP4 ---------- */
+async function renderLiveSessions(el){
+ const d=await api('/api/sessions/live');const items=asList(d,'items');
+ el.innerHTML=manageShell('Live sessions',
+  'Watch a live session read-only, or take control with the control permission. The watched user always sees a “Watched by” banner — no covert shadowing. Shadowing does not give recording access.',
+  items.length?`<table><thead><tr><th>User</th><th>Connection</th><th>Protocol</th>
+   <th>Started</th><th>Recording</th><th>Watchers</th><th></th></tr></thead><tbody>
+   ${items.map(s=>`<tr><td><b>${esc(s.username)}</b></td>
+    <td><b>${esc(s.connection_name)}</b><div class="muted small mono">${esc(s.hostname||'')}</div></td>
+    <td>${protoTag(s.protocol)}</td><td>${esc(fmtDate(s.started_at))}</td>
+    <td>${s.recording?'<span class="pill warn">REC</span>':'<span class="pill grey">Not recorded</span>'}</td>
+    <td>${esc((s.watchers||[]).join(', ')||'—')}</td>
+    <td style="white-space:nowrap">
+     <button class="btn sm primary" data-act="shadow-watch" data-id="${esc(s.id)}" ${s.joinable?'':'disabled title="Not joinable yet"'}>Watch</button>
+     ${hasPerm('sessions.shadow.control')?`<button class="btn sm" data-act="shadow-control" data-id="${esc(s.id)}" ${s.joinable?'':'disabled'}>Take control</button>`:''}
+    </td></tr>`).join('')}</tbody></table>`
+  :'<div class="empty"><b>No live sessions</b>Sessions appear here while users are connected.</div>');
+ S.manageData.live=items;}
+async function renderSessionLog(el){
+ const f=S.sessionLogFilters||{user:'',host:'',protocol:'',q:''};
+ S.sessionLogFilters=f;
+ const p=new URLSearchParams(Object.entries(f).filter(([,v])=>v));
+ const d=await api('/api/sessionlog?'+p.toString());
+ const items=asList(d,'items');
+ el.innerHTML=manageShell('Session log',
+  `Completed SSH/Telnet command lines — <b>Super Admin only</b>. Password-prompt input is masked and secret-looking assignments redacted. Follows recording policy (non-Super-Admin always logged; Super Admin only when opted in). Retention ${esc(d.retention_days??30)} days.`,
+  `<div class="filters">
+   <input id="slUser" placeholder="User" value="${esc(f.user)}">
+   <input id="slHost" placeholder="Host / connection" value="${esc(f.host)}">
+   <select id="slProto"><option value="">Protocol: All</option>
+    ${['ssh','telnet'].map(x=>`<option ${f.protocol===x?'selected':''}>${x}</option>`).join('')}</select>
+   <input id="slQ" type="search" placeholder="Command text…" value="${esc(f.q)}">
+   <button class="btn" id="slApply">Filter</button>
+   <a class="btn" href="/api/sessionlog/export.csv?${p.toString()}" download>Export CSV</a></div>
+  ${items.length?`<table><thead><tr><th>Time</th><th>User</th><th>Connection</th>
+   <th>Protocol</th><th>Command</th></tr></thead><tbody>
+   ${items.map(r=>`<tr><td style="white-space:nowrap">${esc(fmtDate(r.ts))}</td>
+    <td>${esc(r.username)}</td><td><b>${esc(r.connection_name)}</b>
+    <div class="muted small mono">${esc(r.host||'')}</div></td>
+    <td>${protoTag(r.protocol)}</td>
+    <td class="mono">${esc(r.command)}${r.masked?' <span class="pill grey">masked</span>':''}</td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>No commands logged yet</b>Commands appear after SSH/Telnet sessions run them.</div>'}`);
+ el.querySelector('#slApply').onclick=()=>{S.sessionLogFilters={
+  user:el.querySelector('#slUser').value.trim(),
+  host:el.querySelector('#slHost').value.trim(),
+  protocol:el.querySelector('#slProto').value,
+  q:el.querySelector('#slQ').value.trim()};renderManage();};}
+async function renderAnomalies(el){
+ const d=await api('/api/anomalies');const items=asList(d,'items');
+ const rules=d.rules||{};
+ el.innerHTML=manageShell('Anomaly alerts',
+  `<b>Super Admin only.</b> ${esc(d.open_count??0)} open. Baseline for unusual login time comes from each user's own login hours (silent until 5 prior logins — cold start uses the fixed thresholds below). Alerts feed Telegram/syslog.`,
+  `${items.length?`<table><thead><tr><th>Time</th><th>Rule</th><th>Severity</th>
+   <th>User</th><th>Host</th><th>Detail</th><th>Status</th><th></th></tr></thead><tbody>
+   ${items.map(a=>`<tr><td style="white-space:nowrap">${esc(fmtDate(a.ts))}</td>
+    <td class="mono">${esc(a.rule)}</td>
+    <td><span class="pill ${a.severity==='critical'?'bad':a.severity==='warn'?'warn':'grey'}">${esc(a.severity)}</span></td>
+    <td>${esc(a.username||'—')}</td><td>${esc(a.host||'—')}</td>
+    <td>${esc(a.detail)}</td><td>${esc(a.status)}${a.ack_by?' by '+esc(a.ack_by):''}</td>
+    <td style="white-space:nowrap">${a.status==='open'?`
+     <button class="btn sm" data-act="anomaly-ack" data-id="${esc(a.id)}">Acknowledge</button>
+     <button class="btn sm" data-act="anomaly-dismiss" data-id="${esc(a.id)}">Dismiss</button>`:''}</td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>No anomalies</b>Nothing unusual detected yet.</div>'}
+  <h3 style="margin:18px 0 8px">Rules & thresholds</h3>
+  <div id="anomalyRules">${Object.entries(rules).map(([name,cfg])=>`
+   <div class="row" style="gap:10px;align-items:center;margin:6px 0">
+    <label class="check" style="margin:0"><input type="checkbox" data-rule="${esc(name)}" data-field="enabled" ${cfg.enabled?'checked':''}> <b>${esc(name.replaceAll('_',' '))}</b></label>
+    ${Object.entries(cfg).filter(([k])=>k!=='enabled').map(([k,v])=>
+     `<label class="small">${esc(k)} <input type="number" style="width:80px" data-rule="${esc(name)}" data-field="${esc(k)}" value="${esc(v)}"></label>`).join('')}
+   </div>`).join('')}
+   <button class="btn primary" id="anomalyRulesSave">Save rules</button></div>`);
+ el.querySelector('#anomalyRulesSave').onclick=async()=>{
+  const out={};
+  el.querySelectorAll('#anomalyRules [data-rule]').forEach(inp=>{
+   out[inp.dataset.rule]=out[inp.dataset.rule]||{};
+   out[inp.dataset.rule][inp.dataset.field]=
+    inp.type==='checkbox'?inp.checked:+inp.value;});
+  try{await put('/api/anomalies/rules',{rules:out});
+   toast('Anomaly rules saved.');renderManage();}
+  catch(e){toast(e.message,'err');}};}
+async function renderMacros(el){
+ const d=await api('/api/macros');const items=d.macros||[];
+ S.manageData.macros=items;S.manageData.macroRuns=d.runs||[];
+ el.innerHTML=manageShell('Macros',
+  `Your own command sets, run over SSH on selected hosts${d.can_schedule?' or on a schedule':' (scheduling needs macros.schedule — Admin+ by default)'}. Variables look like <span class="mono">{{name}}</span> and prompt at run time. Destructive-looking commands warn first.`,
+  `<div class="actions" style="margin:0 0 10px">
+    <button class="btn primary" data-act="new-macro">+ New macro</button></div>
+  ${items.length?`<table><thead><tr><th>Name</th><th>Owner</th><th>Hosts</th>
+   <th>Schedule</th><th>Next run</th><th>Last run</th><th></th></tr></thead><tbody>
+   ${items.map(m=>`<tr><td><b>${esc(m.name)}</b>
+     <div class="mono muted small">${esc(m.command.split('\n')[0])}</div>
+     ${(m.warnings||[]).length?`<div class="small" style="color:var(--warn,#f59e0b)">⚠ ${esc(m.warnings.join('; '))}</div>`:''}</td>
+    <td>${esc(m.owner)}</td><td>${esc((m.connection_ids||[]).length)}</td>
+    <td>${esc(m.schedule_type)}${m.enabled?' (enabled)':''}</td>
+    <td>${esc(m.next_run_at?fmtDate(m.next_run_at):'—')}</td>
+    <td>${esc(m.last_run_at?fmtDate(m.last_run_at)+' · '+m.last_status:'—')}</td>
+    <td style="white-space:nowrap">
+     <button class="btn sm primary" data-act="run-macro" data-id="${esc(m.id)}">Run now</button>
+     <button class="btn sm" data-act="edit-macro" data-id="${esc(m.id)}">Edit</button>
+     <button class="btn sm danger" data-act="delete-macro" data-id="${esc(m.id)}">Delete</button></td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>No macros yet</b>Create one to run commands across your SSH hosts.</div>'}
+  ${(d.runs||[]).length?`<h3 style="margin:18px 0 8px">Recent runs</h3>
+   <table><thead><tr><th>Started</th><th>Macro</th><th>User</th><th>Trigger</th><th>Status</th><th>Results</th></tr></thead><tbody>
+   ${d.runs.map(r=>`<tr><td>${esc(fmtDate(r.started_at))}</td>
+    <td><b>${esc(r.macro_name)}</b></td><td>${esc(r.username)}</td>
+    <td>${esc(r.trigger)}</td><td>${esc(r.status)}</td>
+    <td class="small">${(r.results||[]).map(x=>
+     `${esc(x.name)}: ${x.ok?'ok':'FAILED'}${x.output?' — '+esc(String(x.output).split('\n')[0].slice(0,80)):''}`).join('<br>')}</td></tr>`).join('')}
+   </tbody></table>`:''}`);}
+function macroEditor(m){
+ const ssh=S.connections.filter(c=>c.protocol==='ssh');
+ const sched=m?.schedule||{};
+ const back=openModal(`<h3>${m?'Edit':'New'} macro</h3>
+ <form id="macroForm">
+  <label>Name</label><input name="name" required value="${esc(m?.name||'')}">
+  <label>Command(s) — one per line, variables as {{name}}</label>
+  <textarea name="command" required rows="5" class="mono">${esc(m?.command||'')}</textarea>
+  <label>SSH hosts</label>
+  <div style="max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
+   ${ssh.length?ssh.map(c=>`<label class="check"><input type="checkbox" class="macro-host" value="${esc(c.id)}" ${(m?.connection_ids||[]).includes(c.id)?'checked':''}> ${esc(c.name)} <span class="muted small mono">${esc(c.hostname||'')}</span></label>`).join('')
+    :'<span class="muted">No SSH hosts visible to you.</span>'}</div>
+  <label>Schedule</label>
+  <select name="schedule_type">
+   ${['none','interval','daily','weekly'].map(t=>
+    `<option ${m?.schedule_type===t?'selected':''}>${t}</option>`).join('')}</select>
+  <div class="row" style="gap:10px">
+   <label class="small">Interval minutes <input name="minutes" type="number" min="1" value="${esc(sched.minutes||60)}" style="width:90px"></label>
+   <label class="small">Hour <input name="hour" type="number" min="0" max="23" value="${esc(sched.hour??2)}" style="width:70px"></label>
+   <label class="small">Minute <input name="minute" type="number" min="0" max="59" value="${esc(sched.minute??0)}" style="width:70px"></label>
+   <label class="small">Weekday (0=Mon) <input name="weekday" type="number" min="0" max="6" value="${esc(sched.weekday??0)}" style="width:70px"></label>
+   <label class="small">Timezone <input name="timezone" value="${esc(sched.timezone||'Europe/London')}"></label></div>
+  <label class="check"><input type="checkbox" name="enabled" ${m?.enabled?'checked':''}> Schedule enabled (needs macros.schedule)</label>
+  <div class="actions"><button class="btn primary" type="submit">Save macro</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`,true);
+ back.querySelector('#macroForm').onsubmit=async e=>{
+  e.preventDefault();const f=e.target;
+  const data={name:f.name.value,command:f.command.value,
+   connection_ids:[...back.querySelectorAll('.macro-host:checked')]
+    .map(x=>+x.value),
+   schedule_type:f.schedule_type.value,enabled:f.enabled.checked,
+   schedule:{minutes:+f.minutes.value,hour:+f.hour.value,
+    minute:+f.minute.value,weekday:+f.weekday.value,
+    timezone:f.timezone.value}};
+  const save=async confirm=>{
+   const body={...data,confirm_warnings:confirm};
+   if(m)await put('/api/macros/'+m.id,body);
+   else await post('/api/macros',body);};
+  try{await save(false);}
+  catch(err){
+   if(err.status===409&&await confirmModal('Macro warnings',
+     esc(err.message)+'<br>Save anyway?','Save anyway')){
+    try{await save(true);}catch(e2){toast(e2.message,'err');return;}}
+   else{toast(err.message,'err');return;}}
+  closeModal();toast('Macro saved.');renderManage();};}
+async function runMacro(m){
+ const values={};
+ for(const v of m.variables||[]){
+  const val=prompt('Value for {{'+v+'}}:','');
+  if(val===null)return;values[v]=val;}
+ const run=async confirm=>post('/api/macros/'+m.id+'/run',
+  {values,confirm_warnings:confirm});
+ let d;
+ try{d=await run(false);}
+ catch(err){
+  if(err.status===409&&await confirmModal('Macro warnings',
+    esc(err.message)+'<br>Run anyway?','Run anyway'))
+   d=await run(true);
+  else{toast(err.message,'err');return;}}
+ const runRes=d.run||{};
+ openModal(`<h3>Macro ${esc(m.name)} — ${esc(runRes.status||'')}</h3>
+  ${(runRes.results||[]).map(r=>`<h4>${esc(r.name)} (${esc(r.host)}) — ${r.ok?'ok':'FAILED'}${r.exit_code!=null?' · exit '+esc(r.exit_code):''}</h4>
+   <pre class="mono" style="white-space:pre-wrap;background:var(--surface-muted,#111827);padding:10px;border-radius:8px;max-height:240px;overflow:auto">${esc(r.output||'')}${r.error?'\n'+esc(r.error):''}</pre>`).join('')}
+  <div class="actions"><button class="btn primary" data-act="close-modal">Close</button></div>`,true);
+ if(S.manage==='macros')renderManage();}
+async function filesModal(sess){
+ let path='.';
+ const back=openModal(`<h3>Files — ${esc(sess.name)} (SFTP)</h3>
+  <p class="muted small">Browse, upload and download over SFTP using the vault credential server-side. 25 MB cap per file; transfers are audited.</p>
+  <div class="row" style="gap:8px;align-items:center">
+   <button class="btn sm" id="filesUp">↑ Up</button>
+   <span class="mono" id="filesPath">…</span><span class="spacer"></span>
+   <button class="btn sm" id="filesMkdir">New folder</button>
+   <label class="btn sm primary" style="cursor:pointer">Upload<input type="file" id="filesUpload" hidden></label>
+  </div>
+  <progress id="filesProgress" max="100" value="0" style="width:100%;display:none"></progress>
+  <div id="filesList" style="max-height:50vh;overflow:auto;margin-top:10px">
+   <span class="spin"></span> Loading…</div>
+  <div class="actions"><button class="btn" data-act="close-modal">Close</button></div>`,true);
+ const listEl=back.querySelector('#filesList');
+ const load=async p=>{
+  listEl.innerHTML='<span class="spin"></span> Loading…';
+  try{
+   const d=await api('/api/files/list?connection_id='+
+    encodeURIComponent(sess.connectionId)+'&path='+
+    encodeURIComponent(p));
+   path=d.path;back.querySelector('#filesPath').textContent=path;
+   back.querySelector('#filesUp').onclick=()=>load(d.parent);
+   listEl.innerHTML=d.entries.length?`<table><tbody>${d.entries.map(e=>`
+    <tr><td>${e.is_dir?'📁':'📄'} ${e.is_dir
+      ?`<button class="btn sm" data-dir="${esc(e.name)}">${esc(e.name)}</button>`
+      :`<b>${esc(e.name)}</b>`}</td>
+     <td>${e.is_dir?'':esc(fmtBytes(e.size))}</td>
+     <td style="white-space:nowrap">
+      ${e.is_dir?'':`<a class="btn sm" href="/api/files/download?connection_id=${encodeURIComponent(sess.connectionId)}&path=${encodeURIComponent(path.replace(/\/$/,'')+'/'+e.name)}" download>Download</a>`}
+      <button class="btn sm" data-rename="${esc(e.name)}">Rename</button>
+      <button class="btn sm danger" data-delete="${esc(e.name)}">Delete</button>
+     </td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty">Empty folder.</div>';
+   listEl.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>
+    load(path.replace(/\/$/,'')+'/'+b.dataset.dir));
+   listEl.querySelectorAll('[data-rename]').forEach(b=>b.onclick=async()=>{
+    const nn=prompt('Rename to:',b.dataset.rename);if(!nn)return;
+    try{await post('/api/files/action',{connection_id:sess.connectionId,
+     action:'rename',path:path.replace(/\/$/,'')+'/'+b.dataset.rename,
+     new_path:path.replace(/\/$/,'')+'/'+nn});load(path);}
+    catch(e){toast(e.message,'err');}});
+   listEl.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{
+    if(!await confirmModal('Delete file',
+      `Delete <b>${esc(b.dataset.delete)}</b> on ${esc(sess.name)}?`))return;
+    try{await post('/api/files/action',{connection_id:sess.connectionId,
+     action:'delete',path:path.replace(/\/$/,'')+'/'+b.dataset.delete,
+     confirm:true});load(path);}
+    catch(e){toast(e.message,'err');}});
+  }catch(e){listEl.innerHTML=`<div class="error">${esc(e.message)}</div>`;}};
+ back.querySelector('#filesMkdir').onclick=async()=>{
+  const name=prompt('New folder name:');if(!name)return;
+  try{await post('/api/files/action',{connection_id:sess.connectionId,
+   action:'mkdir',path:path.replace(/\/$/,'')+'/'+name});load(path);}
+  catch(e){toast(e.message,'err');}};
+ back.querySelector('#filesUpload').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const prog=back.querySelector('#filesProgress');
+  prog.style.display='block';prog.value=5;
+  const reader=new FileReader();
+  reader.onload=async()=>{
+   const b64=String(reader.result).split(',')[1]||'';
+   const xhr=new XMLHttpRequest();
+   xhr.open('POST','/api/files/upload');
+   xhr.setRequestHeader('Content-Type','application/json');
+   xhr.upload.onprogress=ev=>{if(ev.lengthComputable)
+    prog.value=Math.round(100*ev.loaded/ev.total);};
+   xhr.onload=()=>{prog.style.display='none';
+    if(xhr.status<300){toast('Uploaded '+file.name);load(path);}
+    else{let m='Upload failed';try{m=JSON.parse(xhr.responseText).error||m;}catch(_){}
+     toast(m,'err');}};
+   xhr.onerror=()=>{prog.style.display='none';toast('Upload failed','err');};
+   xhr.send(JSON.stringify({connection_id:sess.connectionId,path,
+    filename:file.name,content_b64:b64}));};
+  reader.readAsDataURL(file);};
+ load('.');}
+async function mp4JobsHtml(){
+ if(!hasPerm('recordings.export.mp4'))return '';
+ try{
+  const d=await api('/api/recordings/mp4');const jobs=d.jobs||[];
+  if(!jobs.length)return '';
+  return `<h3 style="margin:18px 0 8px">MP4 exports (Super Admin only)</h3>
+   <table><thead><tr><th>Connection</th><th>Quality</th><th>Status</th>
+   <th>Progress</th><th>Detail</th><th></th></tr></thead><tbody>
+   ${jobs.map(j=>`<tr><td><b>${esc(j.connection_name)}</b></td>
+    <td>${esc(j.quality)}</td><td>${esc(j.status)}</td>
+    <td>${j.status==='running'||j.status==='queued'
+      ?`<progress max="100" value="${esc(j.progress)}"></progress> ${esc(j.progress)}%`
+      :esc(j.progress)+'%'}</td>
+    <td class="small">${esc(j.detail||'')}${j.output_bytes?' · '+esc(fmtBytes(j.output_bytes)):''}</td>
+    <td style="white-space:nowrap">
+     ${j.status==='done'?`<a class="btn sm primary" href="/api/recordings/mp4/${esc(j.id)}/download" download>Download MP4</a>`:''}
+     ${['queued','running'].includes(j.status)?`<button class="btn sm" data-act="mp4-cancel" data-id="${esc(j.id)}">Cancel</button>`:''}
+     <button class="btn sm danger" data-act="mp4-delete" data-id="${esc(j.id)}">Delete</button>
+    </td></tr>`).join('')}</tbody></table>`;
+ }catch(e){return '';}}
+
+async function renderVault(el){S.vault=asList(await api('/api/vault'),'credentials');
+ el.innerHTML=manageShell('Vault & credentials',
+  'Secrets are write-only: entered once, encrypted at rest, injected at connect, never shown again.',
+ `<div class="actions" style="margin:0 0 10px">${canCreateCred()
+   ?'<button class="btn primary" data-act="new-credential">+ New credential</button>':''}</div>
+  ${S.vault.length?`<table><thead><tr><th>Name</th><th>Kind</th><th>Username</th>
+   <th>Rotated</th><th>Created by</th><th>Linked to</th><th>Notes</th><th></th></tr></thead><tbody>
+   ${S.vault.map(v=>`<tr><td>🔒 <b>${esc(v.name)}</b>${minePill(v)}</td><td>${esc(v.kind)}</td>
+    <td>${esc(v.username||'—')}</td><td>${esc(fmtDate(v.rotated_at))}</td>
+    <td>${esc(v.created_by||'—')}</td>
+    <td class="small">${v.visible_to_all?'All users':(v.assignments||[]).length?esc(v.assignments.map(a=>a.label).join(', ')):'Linked only'}</td>
+    <td>${esc(v.notes||'')}</td>
+    <td style="white-space:nowrap">${v.can_edit?`<button class="btn sm" data-act="edit-credential" data-id="${esc(v.id)}">Edit / rotate</button>
+    <button class="btn sm danger" data-act="delete-credential" data-id="${esc(v.id)}">Delete</button>`:''}</td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>Vault is empty</b>Add your own credential, then attach it to your folder or connection — folder credentials are inherited. Your credentials are private unless an administrator shares them.</div>'}`);}
+async function renderUsers(el){const d=await api('/api/users');
+ const users=asList(d,'users');S.manageData.users=users;
+ if(d.profiles)S.profiles=d.profiles;
+ el.innerHTML=manageShell('Users',
+  'Local accounts with RBAC. LDAP / Entra sign-in is a later stage.',
+ `<div class="actions" style="margin:0 0 10px"><button class="btn primary" data-act="new-user">+ New user</button></div>
+  ${users.length?`<table><thead><tr><th>Username</th><th>Display name</th><th>Profile</th>
+   <th>Permissions</th><th>MFA</th><th></th></tr></thead><tbody>
+   ${users.map(u=>`<tr><td><b>${esc(u.username)}</b></td><td>${esc(u.display_name||'—')}</td>
+    <td><span class="pill">${esc(u.profile_name||u.role||'—')}</span>${u.active===false||u.active===0?' <span class="pill bad">disabled</span>':''}</td>
+    <td class="small">${esc((u.permissions||[]).join(', ')||'—')}</td>
+    <td>${u.totp_enabled?'TOTP on':'—'}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">Edit</button>
+    <button class="btn sm danger" data-act="delete-user" data-id="${esc(u.id)}">Delete</button></td></tr>`).join('')}
+   </tbody></table>`:'<div class="empty"><b>No users returned</b></div>'}`);}
+function auditParams(f){const p=new URLSearchParams();
+ for(const k of ['from','to','user','host','protocol','severity','q'])
+  if(f[k])p.set(k,f[k]);return p;}
+async function renderAuditView(el){const f=S.auditFilters;
+ const p=auditParams(f);p.set('page',f.page);p.set('per',f.per);
+ const d=await api('/api/audit?'+p.toString());
+ const items=asList(d,'items'),total=d.total??items.length;
+ const pages=Math.max(1,Math.ceil(total/f.per));
+ el.innerHTML=manageShell('Audit',
+  'Everything is audited: logins, connects, vault use, changes. Export honours the same filters.',
+ `<div class="filters">
+   <input id="aFrom" type="datetime-local" value="${esc(f.from)}" aria-label="From">
+   <input id="aTo" type="datetime-local" value="${esc(f.to)}" aria-label="To">
+   <input id="aUser" placeholder="User" value="${esc(f.user)}">
+   <input id="aHost" placeholder="Host" value="${esc(f.host)}">
+   <select id="aProto"><option value="">Protocol: All</option>
+    ${['rdp','ssh','vnc','telnet'].map(x=>`<option ${f.protocol===x?'selected':''}>${x}</option>`).join('')}</select>
+   <select id="aSev"><option value="">Severity: All</option>
+    ${['info','warn','error','critical'].map(x=>`<option ${f.severity===x?'selected':''}>${x}</option>`).join('')}</select>
+   <input id="aQ" type="search" placeholder="Free text…" value="${esc(f.q)}">
+   <button class="btn" id="aApply">Filter</button>
+   <a class="btn" href="/api/audit/export.csv?${auditParams(f).toString()}" download>Export CSV</a></div>
+  ${items.length?`<table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Object</th>
+   <th>Detail</th><th>Protocol</th><th>Host</th><th>Severity</th></tr></thead><tbody>
+   ${items.map(a=>`<tr><td style="white-space:nowrap">${esc(fmtDate(a.ts))}</td>
+    <td>${esc(a.username||'')}</td><td class="mono">${esc(a.action||'')}</td>
+    <td>${esc(a.object||'')}</td><td>${esc(a.detail||'')}</td>
+    <td>${a.protocol?protoTag(a.protocol):'—'}</td><td>${esc(a.host||'—')}</td>
+    <td><span class="pill ${a.severity==='error'||a.severity==='critical'?'bad':a.severity==='warn'?'warn':'grey'}">${esc(a.severity||'info')}</span></td></tr>`).join('')}
+   </tbody></table>`
+  :'<div class="empty"><b>No audit entries match</b></div>'}
+  <div class="pager"><button class="btn sm" id="aPrev" ${f.page<=1?'disabled':''}>← Prev</button>
+   <span class="muted small">Page ${f.page} of ${pages} · ${total} entries</span>
+   <button class="btn sm" id="aNext" ${f.page>=pages?'disabled':''}>Next →</button></div>`);
+ const apply=page=>{S.auditFilters={from:el.querySelector('#aFrom').value,
+  to:el.querySelector('#aTo').value,user:el.querySelector('#aUser').value.trim(),
+  host:el.querySelector('#aHost').value.trim(),protocol:el.querySelector('#aProto').value,
+  severity:el.querySelector('#aSev').value,q:el.querySelector('#aQ').value.trim(),
+  page,per:f.per};renderManage();};
+ el.querySelector('#aApply').onclick=()=>apply(1);
+ el.querySelector('#aPrev').onclick=()=>apply(f.page-1);
+ el.querySelector('#aNext').onclick=()=>apply(f.page+1);}
+async function renderSettings(el){
+ const u=S.user||{};
+ const canManage=hasPerm('settings.manage');
+ /* Only call the system-settings endpoint when this role may use
+    it — no 403s, no spinner loop for Operator/Auditor/Read-only. */
+ const s=canManage?await api('/api/settings'):{};
+ const own=`<h3 style="margin:4px 0 8px">My settings</h3>
+  <dl class="kv">
+   <dt>User</dt><dd><b>${esc(u.display_name||u.username||'')}</b>
+    <span class="muted small">${esc(u.username||'')} · ${esc(u.profile_name||u.role||'')}</span></dd>
+   <dt>Recording</dt><dd>${isSuperAdmin()
+     ?'Your Super Admin sessions are '+(u.record_own_sessions?'recorded (opted in)':'not recorded by default')+'.'
+     :'Your sessions are always recorded; recordings are available only to Super Admins.'}</dd>
+   <dt>Two-factor</dt><dd>${u.totp_enabled?'TOTP on':'TOTP off'}
+    <button class="btn sm" data-act="totp-enrol">${u.totp_enabled?'Re-enrol TOTP':'Enrol TOTP (MFA)'}</button></dd>
+   <dt>Theme</dt><dd>${themeSwitcher()}</dd>
+  </dl>
+  <form id="passwordForm" style="max-width:520px;margin-top:14px">
+   <h3 style="margin:4px 0 8px">Change my password</h3>
+   <label>Current password</label>
+   <input name="current_password" type="password" autocomplete="current-password" required>
+   <label>New password (minimum 10 characters)</label>
+   <input name="new_password" type="password" autocomplete="new-password" required minlength="10">
+   <div class="actions"><button class="btn" type="submit">Change password</button></div>
+  </form>`;
+ const system=canManage?`<form id="settingsForm" style="max-width:520px;margin-top:20px">
+   <h3 style="margin:4px 0 8px">System settings</h3>
+   ${isSuperAdmin()?`<label class="check"><input type="checkbox" name="record_own_sessions" ${u.record_own_sessions?'checked':''}>
+    Record my (Super Admin) sessions — off by default; audit metadata is logged either way</label>
+   <label>Recording retention (days)</label>
+   <input name="recording_retention_days" type="number" min="1" value="${esc(s.recording_retention_days??30)}">
+   <label>Recording disk cap (MB, oldest deleted first)</label>
+   <input name="recording_cap_mb" type="number" min="1" value="${esc(s.recording_cap_mb??'')}">
+   <label class="check"><input type="checkbox" name="recording_exclude_mouse" ${s.recording_exclude_mouse!==false?'checked':''}>
+    Exclude mouse movement from new recordings (smaller files; playback shows no cursor motion)</label>
+   <p class="muted small">Finished recordings are gzip-compressed at rest automatically; the disk cap counts compressed size.</p>`:''}
+   <label>Maximum session length (minutes, 0 = no limit)</label>
+   <input name="session_max_minutes" type="number" min="0" value="${esc(s.session_max_minutes??0)}">
+   <label>Health check interval (minutes)</label>
+   <input name="health_interval_min" type="number" min="1" value="${esc(s.health_interval_min??5)}">
+   <label>Default RDP quality preset</label>
+   <select name="rdp_default_quality">
+    ${[['efficient','Efficient — 16-bit, effects off (smallest)'],
+       ['balanced','Balanced — 24-bit, font smoothing on'],
+       ['quality','Quality — 24-bit, all effects on']]
+      .map(([v,l])=>`<option value="${v}" ${s.rdp_default_quality===v?'selected':''}>${l}</option>`).join('')}
+   </select>
+   <div class="actions"><button class="btn primary" type="submit">Save settings</button></div>
+  </form>`:'<p class="muted small" style="margin-top:16px">System settings are managed by administrators.</p>';
+ el.innerHTML=manageShell('Settings',
+  'Your own profile, theme, password and two-factor settings.'+
+  (canManage?' System settings below.':''),
+  own+system);
+ el.querySelector('#passwordForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  try{await post('/api/me/password',d);toast('Password changed.');
+   e.target.reset();}
+  catch(err){toast(err.message,'err');}};
+ const form=el.querySelector('#settingsForm');
+ if(form)form.onsubmit=async e=>{e.preventDefault();
+  const fd=new FormData(e.target);
+  const d={session_max_minutes:fd.get('session_max_minutes')===''?null:+fd.get('session_max_minutes'),
+   health_interval_min:+fd.get('health_interval_min')||null,
+   rdp_default_quality:fd.get('rdp_default_quality')};
+  if(isSuperAdmin()){d.recording_retention_days=+fd.get('recording_retention_days')||null;
+   d.recording_cap_mb=+fd.get('recording_cap_mb')||null;
+   d.recording_exclude_mouse=!!fd.get('recording_exclude_mouse');}
+  try{await put('/api/settings',d);
+   if(isSuperAdmin()){const r=await put('/api/me/recording',
+     {record_own_sessions:!!fd.get('record_own_sessions')});
+    if(S.user)S.user.record_own_sessions=r.record_own_sessions;}
+   toast('Settings saved.');await refreshStatus().catch(()=>{});renderSidebar();}
+  catch(err){toast(err.message,'err');}};}
+async function renderProfiles(el){
+ const d=await api('/api/profiles');S.profiles=d.profiles||[];
+ S.permissions=d.permissions||S.permissions;S.manageData.profiles=S.profiles;
+ el.innerHTML=manageShell('RBAC profiles',
+  'Customisable permission profiles. Changes apply immediately. Recordings, Telegram and log streaming are Super-Admin-only and can never be granted to another profile.',
+ `<div class="actions" style="margin:0 0 10px">
+   <button class="btn primary" data-act="new-profile">+ New profile</button></div>
+  <table><thead><tr><th>Profile</th><th>Users</th><th>Permissions</th><th></th></tr></thead><tbody>
+  ${S.profiles.map(pr=>`<tr><td><b>${esc(pr.name)}</b>
+    ${pr.locked?'<span class="pill warn">locked</span>':pr.builtin?'<span class="pill grey">built-in</span>':''}
+    <div class="muted small">${esc(pr.description||'')}</div></td>
+   <td>${esc(pr.user_count)}</td>
+   <td class="small">${esc((pr.permissions||[]).join(', '))}</td>
+   <td style="white-space:nowrap">
+    <button class="btn sm" data-act="clone-profile" data-id="${esc(pr.id)}">Clone</button>
+    ${pr.locked?'':`<button class="btn sm" data-act="edit-profile" data-id="${esc(pr.id)}">Edit</button>
+    <button class="btn sm danger" data-act="delete-profile" data-id="${esc(pr.id)}">Delete</button>`}
+   </td></tr>`).join('')}
+  </tbody></table>`);}
+function profileEditor(pr,cloneFrom){
+ const isNew=!pr;const src=cloneFrom||pr||{permissions:[]};
+ const perms=S.permissions.length?S.permissions:(S.user?.permissions||[]);
+ const superOnly=['recordings.view','telegram.manage','syslog.manage','recordings.export.mp4','anomalies.view','anomalies.manage','sessionlog.view'];
+ const back=openModal(`<h3>${isNew?(cloneFrom?'Clone':'New'):'Edit'} RBAC profile</h3>
+ <form id="profileForm">
+  <label>Name</label><input name="name" required value="${esc(cloneFrom?src.name+' copy':(pr?.name||''))}">
+  <label>Description</label><input name="description" value="${esc(src.description||'')}">
+  <label>Permissions</label>
+  <div class="permgrid">${perms.map(perm=>{
+    const locked=superOnly.includes(perm);
+    return `<label class="check"><input type="checkbox" class="perm-check" value="${esc(perm)}"
+     ${(src.permissions||[]).includes(perm)&&!locked?'checked':''} ${locked?'disabled':''}>
+     ${esc(perm)}${locked?' <span class="pill warn">Super Admin only</span>':''}</label>`;}).join('')}
+  </div>
+  <p class="muted small">Super-Admin-only permissions cannot be granted here — the server rejects them too.</p>
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Create profile':'Save profile'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`,true);
+ back.querySelector('#profileForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const body={name:d.name.trim(),description:d.description||'',
+   permissions:[...back.querySelectorAll('.perm-check:checked')].map(x=>x.value)};
+  try{if(isNew)await post('/api/profiles',body);
+   else await put('/api/profiles/'+encodeURIComponent(pr.id),body);
+   closeModal();toast('Profile saved — applies immediately.');
+   await refreshAll();if(S.manage==='profiles')renderManage();
+  }catch(err){toast(err.message,'err');}};}
+
+const TG_TRIGGERS=[['login','User logs in'],['login_failed','Failed login'],
+ ['logout','User logs out'],['session_start','Session started'],
+ ['session_end','Session ended'],
+ ['command','SSH command matches (typed command line)'],
+ ['host_down','Host down'],['host_up','Host back up'],
+ ['health_change','Health change'],['recording','Recording event'],
+ ['vault_change','Vault change'],['user_change','User change'],
+ ['profile_change','Profile change'],
+ ['assignment_change','Assignment change'],
+ ['disk_warning','Recordings disk warning'],
+ ['audit_match','Audit action match'],['log_match','Log text match']];
+async function renderTelegram(el){
+ const t=await api('/api/telegram');S.telegram=t;
+ const rules=t.rules||[];S.manageData.tgRules=rules;
+ el.innerHTML=manageShell('Telegram alerts — Super Admin only',
+  'One bot/chat, customisable rules: e.g. “user xyz logs in” or “SSH command matches reboot”. Command text is matched in memory only and never stored or logged. SSH typed commands only — RDP/VNC keystrokes are not reliably a command line, so they are not claimed.',
+ `<form id="tgCfgForm" style="max-width:560px">
+   <label class="check"><input type="checkbox" name="enabled" ${t.enabled?'checked':''}> Enable Telegram alerts</label>
+   <label>Bot token ${t.token_set?'(set — leave blank to keep)':''}</label>
+   <input name="bot_token" type="password" autocomplete="off" placeholder="${t.token_set?'•••••••• (unchanged)':'123456:ABC-…'}">
+   <label>Chat ID</label><input name="chat_id" value="${esc(t.chat_id||'')}" autocomplete="off">
+   <div class="actions"><button class="btn primary" type="submit">Save bot / chat</button>
+    <button class="btn" type="button" id="tgTest">Send test message</button></div>
+  </form>
+  <div class="actions" style="margin:16px 0 10px">
+   <button class="btn primary" data-act="new-tg-rule">+ New alert rule</button></div>
+  ${rules.length?`<table><thead><tr><th>Rule</th><th>Trigger</th><th>Filters</th>
+   <th>Quiet / cooldown</th><th>On</th><th></th></tr></thead><tbody>
+   ${rules.map(r=>`<tr><td><b>${esc(r.name)}</b>
+     <div class="muted small mono">${esc(r.template||'(default message)')}</div></td>
+    <td>${esc((TG_TRIGGERS.find(x=>x[0]===r.trigger_type)||[])[1]||r.trigger_type)}</td>
+    <td class="small">${esc(Object.entries(r.filters||{}).map(([k,v])=>k+'='+v).join(', ')||'—')}</td>
+    <td class="small">${r.quiet_start?esc(r.quiet_start)+'–'+esc(r.quiet_end):'—'}${r.cooldown_min?' · '+esc(r.cooldown_min)+'m cooldown':''}</td>
+    <td>${r.enabled?'<span class="pill">on</span>':'<span class="pill grey">off</span>'}</td>
+    <td style="white-space:nowrap">
+     <button class="btn sm" data-act="test-tg-rule" data-id="${esc(r.id)}">Test</button>
+     <button class="btn sm" data-act="edit-tg-rule" data-id="${esc(r.id)}">Edit</button>
+     <button class="btn sm danger" data-act="delete-tg-rule" data-id="${esc(r.id)}">Delete</button></td></tr>`).join('')}
+   </tbody></table>`:'<div class="empty"><b>No alert rules yet</b>Add one — for example trigger “User logs in”, filter user = xyz.</div>'}
+  <h3 style="margin-top:18px">Sent history</h3>
+  ${(t.history||[]).length?`<table><thead><tr><th>When</th><th>Rule</th><th>Status</th><th>Message</th></tr></thead><tbody>
+   ${t.history.map(h=>`<tr><td style="white-space:nowrap">${esc(fmtDate(h.sent_at))}</td>
+    <td>${esc(h.rule_name||'')}</td><td>${esc(h.status||'')}</td>
+    <td class="small">${esc(h.message||h.title||'')}</td></tr>`).join('')}</tbody></table>`
+   :'<p class="muted small">Nothing sent yet.</p>'}`);
+ el.querySelector('#tgCfgForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  try{S.telegram=await put('/api/telegram',{enabled:!!d.enabled,
+    bot_token:d.bot_token||'',chat_id:(d.chat_id||'').trim()});
+   toast('Telegram bot/chat saved.');renderInspector();renderManage();
+  }catch(err){toast(err.message,'err');}};
+ el.querySelector('#tgTest').onclick=async e=>{
+  await busy(e.target,async()=>{try{await post('/api/telegram/test');
+   toast('Test message sent — check Telegram.');}
+   catch(err){toast(err.message,'err');}});};}
+function tgRuleEditor(r){const isNew=!r;r=r||{trigger_type:'login',filters:{},enabled:true};
+ const f=r.filters||{};
+ const back=openModal(`<h3>${isNew?'New':'Edit'} Telegram alert rule</h3>
+ <form id="tgRuleForm">
+  <label>Rule name</label><input name="name" required value="${esc(r.name||'')}"
+   placeholder="e.g. xyz logs in">
+  <label>Trigger</label><select name="trigger_type">
+   ${TG_TRIGGERS.map(([v,l])=>`<option value="${v}" ${r.trigger_type===v?'selected':''}>${l}</option>`).join('')}</select>
+  <div class="formgrid">
+   <div><label>Filter: user (blank = any)</label><input name="f_username" value="${esc(f.username||'')}" placeholder="xyz"></div>
+   <div><label>Filter: host / connection contains</label><input name="f_host" value="${esc(f.host||'')}"></div>
+   <div><label>Filter: protocol</label><select name="f_protocol">
+    <option value="">Any</option>${['rdp','ssh','vnc','telnet'].map(x=>`<option ${f.protocol===x?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label>Filter: severity</label><select name="f_severity">
+    <option value="">Any</option>${['info','warn','critical'].map(x=>`<option ${f.severity===x?'selected':''}>${x}</option>`).join('')}</select></div>
+   <div><label>Filter: audit action contains</label><input name="f_action" value="${esc(f.action||'')}" placeholder="auth."></div>
+   <div><label>Text / command pattern (substring or /regex/)</label>
+    <input name="f_pattern" value="${esc(f.pattern||'')}" placeholder="reboot"></div>
+   <div><label>Quiet from</label><input name="quiet_start" type="time" value="${esc(r.quiet_start||'')}"></div>
+   <div><label>Quiet until</label><input name="quiet_end" type="time" value="${esc(r.quiet_end||'')}"></div>
+   <div><label>Cooldown (minutes, 0 = none)</label>
+    <input name="cooldown_min" type="number" min="0" value="${esc(r.cooldown_min??0)}"></div>
+  </div>
+  <label>Message template — placeholders {user} {host} {connection} {protocol} {action} {trigger} {severity} {detail} {ip} {time} {rule}</label>
+  <textarea name="template" placeholder="MosGate: {user} logged in from {ip}">${esc(r.template||'')}</textarea>
+  <div class="row"><button class="btn sm" type="button" id="tgPreview">Preview message</button>
+   <span class="muted small" id="tgPreviewOut"></span></div>
+  <label class="check"><input type="checkbox" name="enabled" ${r.enabled?'checked':''}> Enabled</label>
+  <p class="muted small">Command rules match completed SSH typed command lines in memory only.
+  The command itself is never stored, logged or included in the message.</p>
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add rule':'Save rule'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`,true);
+ back.querySelector('#tgPreview').onclick=async()=>{
+  const d=Object.fromEntries(new FormData(back.querySelector('#tgRuleForm')));
+  try{const out=await post('/api/telegram/preview',
+    {template:d.template,name:d.name});
+   back.querySelector('#tgPreviewOut').textContent=out.preview;}
+  catch(e){toast(e.message,'err');}};
+ back.querySelector('#tgRuleForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const filters={};for(const k of ['username','host','protocol','severity','action','pattern']){
+   const v=(d['f_'+k]||'').trim();if(v)filters[k]=v;}
+  const body={name:d.name.trim(),trigger_type:d.trigger_type,filters,
+   template:d.template,quiet_start:d.quiet_start||'',quiet_end:d.quiet_end||'',
+   cooldown_min:+d.cooldown_min||0,enabled:!!d.enabled};
+  try{if(isNew)await post('/api/telegram/rules',body);
+   else await put('/api/telegram/rules/'+encodeURIComponent(r.id),body);
+   closeModal();toast('Telegram rule saved.');renderManage();loadTelegramSummary();
+  }catch(err){toast(err.message,'err');}};}
+
+async function renderSyslog(el){
+ const d=await api('/api/syslog');const dests=d.destinations||[];
+ S.manageData.syslog=dests;
+ el.innerHTML=manageShell('Log streaming — Super Admin only',
+  'Stream audit, auth, session, health and recording-metadata events to syslog collectors (UDP / TCP / TLS, RFC 5424 or CEF). Never recording content or secrets. Off until you add a destination; a dead receiver queues with retry and never blocks MosGate.',
+ `<div class="actions" style="margin:0 0 10px">
+   <button class="btn primary" data-act="new-syslog">+ New destination</button></div>
+  ${dests.length?`<table><thead><tr><th>Name</th><th>Destination</th><th>Format</th>
+   <th>Sources</th><th>Queued</th><th>Delivered / failed</th><th>On</th><th></th></tr></thead><tbody>
+   ${dests.map(x=>`<tr><td><b>${esc(x.name)}</b></td>
+    <td class="mono">${esc(x.protocol)}://${esc(x.host)}:${esc(x.port)}</td>
+    <td>${esc(x.format)}</td>
+    <td class="small">${esc((x.sources||[]).join(', ')||'all')}</td>
+    <td>${esc(x.queued)}</td>
+    <td>${esc(x.stats?.sent||0)} / ${esc(x.stats?.failed||0)}</td>
+    <td>${x.enabled?'<span class="pill">on</span>':'<span class="pill grey">off</span>'}</td>
+    <td style="white-space:nowrap">
+     <button class="btn sm" data-act="test-syslog" data-id="${esc(x.id)}">Send test</button>
+     <button class="btn sm" data-act="edit-syslog" data-id="${esc(x.id)}">Edit</button>
+     <button class="btn sm danger" data-act="delete-syslog" data-id="${esc(x.id)}">Delete</button></td></tr>`).join('')}
+   </tbody></table>`:'<div class="empty"><b>No syslog destinations</b>Log streaming is off. Add a destination to start streaming.</div>'}
+  <h3 style="margin-top:18px">Delivery history</h3>
+  ${(d.history||[]).length?`<table><thead><tr><th>When</th><th>Destination</th><th>Status</th><th>Detail</th></tr></thead><tbody>
+   ${d.history.map(h=>`<tr><td style="white-space:nowrap">${esc(fmtDate(h.sent_at))}</td>
+    <td>${esc(h.destination_name||'')}</td><td>${esc(h.status||'')}</td>
+    <td class="small">${esc(h.detail||'')}</td></tr>`).join('')}</tbody></table>`
+   :'<p class="muted small">Nothing delivered yet.</p>'}`);}
+function syslogEditor(x){const isNew=!x;x=x||{protocol:'udp',port:514,format:'rfc5424',
+  facility:16,min_severity:'info',sources:[],filters:{},enabled:true,tls_verify:true};
+ const f=x.filters||{};
+ const back=openModal(`<h3>${isNew?'New':'Edit'} syslog destination</h3>
+ <form id="syslogForm">
+  <label>Name</label><input name="name" required value="${esc(x.name||'')}" placeholder="e.g. SIEM collector">
+  <div class="formgrid">
+   <div><label>Protocol</label><select name="protocol">
+    ${['udp','tcp','tls'].map(v=>`<option ${x.protocol===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div><label>Host</label><input name="host" required value="${esc(x.host||'')}"></div>
+   <div><label>Port</label><input name="port" type="number" min="1" max="65535" value="${esc(x.port||514)}"></div>
+   <div><label>Format</label><select name="format">
+    ${[['rfc5424','RFC 5424'],['cef','CEF']].map(([v,l])=>`<option value="${v}" ${x.format===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div><label>Facility (0–23, 16 = local0)</label>
+    <input name="facility" type="number" min="0" max="23" value="${esc(x.facility??16)}"></div>
+   <div><label>Minimum severity</label><select name="min_severity">
+    ${['info','warn','critical'].map(v=>`<option ${x.min_severity===v?'selected':''}>${v}</option>`).join('')}</select></div>
+  </div>
+  <label>Sources (none ticked = all)</label>
+  <div class="row">${['audit','auth','sessions','health','recordings'].map(src=>
+   `<label class="check"><input type="checkbox" class="syslog-source" value="${src}"
+     ${(x.sources||[]).includes(src)?'checked':''}> ${src}</label>`).join('')}</div>
+  <div class="formgrid">
+   <div><label>Filter: user contains</label><input name="f_username" value="${esc(f.username||'')}"></div>
+   <div><label>Filter: host contains</label><input name="f_host" value="${esc(f.host||'')}"></div>
+   <div><label>Filter: action contains</label><input name="f_action" value="${esc(f.action||'')}"></div>
+   <div><label>Filter: text pattern</label><input name="f_pattern" value="${esc(f.pattern||'')}"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="tls_verify" ${x.tls_verify?'checked':''}> Verify TLS certificate (TLS only)</label>
+  <label class="check"><input type="checkbox" name="enabled" ${x.enabled?'checked':''}> Enabled</label>
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add destination':'Save destination'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`,true);
+ back.querySelector('#syslogForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const filters={};for(const k of ['username','host','action','pattern']){
+   const v=(d['f_'+k]||'').trim();if(v)filters[k]=v;}
+  const body={name:d.name.trim(),protocol:d.protocol,host:d.host.trim(),
+   port:+d.port,format:d.format,facility:+d.facility,
+   min_severity:d.min_severity,
+   sources:[...back.querySelectorAll('.syslog-source:checked')].map(c=>c.value),
+   filters,tls_verify:!!d.tls_verify,enabled:!!d.enabled};
+  try{if(isNew)await post('/api/syslog',body);
+   else await put('/api/syslog/'+encodeURIComponent(x.id),body);
+   closeModal();toast('Syslog destination saved.');renderManage();
+  }catch(err){toast(err.message,'err');}};}
+
+const REPORT_SECTIONS_UI=[['sessions_protocol','Sessions by protocol'],
+ ['sessions_user','Sessions by user'],['sessions_host','Sessions by host'],
+ ['sessions_time','Sessions over time'],['recordings','Recording volume'],
+ ['health','Host health'],['audit_actions','Audit actions'],
+ ['audit_severity','Audit severity'],['logins','Login success / failure'],
+ ['top_hosts','Top hosts'],['top_users','Top users'],
+ ['folders','Folder distribution'],['sessions_table','Recent sessions table'],
+ ['audit_table','Recent audit table']];
+function defaultReportCfg(){return {title:'MosGate Report',subtitle:'',days:30,
+ date_from:'',date_to:'',chart_type:'bar',theme:'teal',page_size:'a4',
+ orientation:'auto',logo_text:'MosGate',
+ sections:REPORT_SECTIONS_UI.map(x=>x[0]),filters:{}};}
+async function renderReports(el){
+ if(!S.reportCfg)S.reportCfg=defaultReportCfg();
+ const cfg=S.reportCfg;
+ let templates=[];try{templates=asList(await api('/api/reports/templates'),'templates');}catch(e){}
+ S.manageData.reportTemplates=templates;
+ el.innerHTML=manageShell('Reports',
+  'Enterprise report builder: cover, KPIs, colourful charts, wrapping tables. Preview and PDF use the same data and colours. Data is RBAC-scoped'+(isSuperAdmin()?'.':' — recordings and unassigned hosts are excluded.'),
+ `<form id="reportForm">
+  <div class="formgrid">
+   <div><label>Title</label><input name="title" value="${esc(cfg.title)}"></div>
+   <div><label>Subtitle</label><input name="subtitle" value="${esc(cfg.subtitle||'')}"></div>
+   <div><label>Logo text</label><input name="logo_text" value="${esc(cfg.logo_text||'MosGate')}"></div>
+   <div><label>Range (days)</label><input name="days" type="number" min="1" max="365" value="${esc(cfg.days)}"></div>
+   <div><label>From (optional)</label><input name="date_from" type="date" value="${esc(cfg.date_from||'')}"></div>
+   <div><label>To (optional)</label><input name="date_to" type="date" value="${esc(cfg.date_to||'')}"></div>
+   <div><label>Chart type</label><select name="chart_type">
+    ${['bar','pie','line'].map(v=>`<option ${cfg.chart_type===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div><label>Colour theme</label><select name="theme">
+    ${['teal','blue','violet','graphite'].map(v=>`<option ${cfg.theme===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div><label>Page size</label><select name="page_size">
+    ${[['a4','A4'],['letter','Letter']].map(([v,l])=>`<option value="${v}" ${cfg.page_size===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div><label>Orientation</label><select name="orientation">
+    ${[['auto','Auto (landscape for wide tables)'],['portrait','Portrait'],['landscape','Landscape']]
+     .map(([v,l])=>`<option value="${v}" ${cfg.orientation===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div><label>Filter: user</label><input name="f_username" value="${esc(cfg.filters?.username||'')}"></div>
+   <div><label>Filter: host</label><input name="f_host" value="${esc(cfg.filters?.host||'')}"></div>
+   <div><label>Filter: protocol</label><select name="f_protocol">
+    <option value="">Any</option>${['rdp','ssh','vnc','telnet'].map(v=>`<option ${cfg.filters?.protocol===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div><label>Filter: severity</label><select name="f_severity">
+    <option value="">Any</option>${['info','warn','critical'].map(v=>`<option ${cfg.filters?.severity===v?'selected':''}>${v}</option>`).join('')}</select></div>
+  </div>
+  <label>Sections / charts</label>
+  <div class="permgrid">${REPORT_SECTIONS_UI
+    .filter(([id])=>id!=='recordings'||isSuperAdmin())
+    .map(([id,label])=>`<label class="check"><input type="checkbox" class="report-section"
+     value="${id}" ${cfg.sections.includes(id)?'checked':''}> ${label}</label>`).join('')}</div>
+  <div class="actions">
+   <button class="btn primary" type="submit">Preview</button>
+   ${hasPerm('reports.export')?`<button class="btn" type="button" id="reportPdf">Download PDF</button>
+   <button class="btn" type="button" id="reportCsv">Download CSV</button>`:''}
+   ${hasPerm('reports.templates')?`<button class="btn" type="button" id="reportSaveTpl">Save template</button>`:''}
+  </div></form>
+  ${templates.length?`<h3 style="margin-top:16px">Saved templates</h3>
+   <div class="row">${templates.map(t=>`<span class="chip">
+    <button data-act="apply-report-template" data-id="${esc(t.id)}"
+     style="border:0;background:transparent;color:inherit;font:inherit;padding:0">
+     ${esc(t.name)}${t.shared?' (shared)':''}</button>
+    ${t.mine||isSuperAdmin()?`<button data-act="delete-report-template" data-id="${esc(t.id)}"
+     title="Delete template" style="border:0;background:transparent;color:inherit;padding:0 0 0 4px">×</button>`:''}
+   </span>`).join('')}</div>`:''}
+  <div id="reportPreview" style="margin-top:16px">
+   ${S.reportData?reportPreviewHtml(S.reportData):'<p class="muted">Choose options and press Preview.</p>'}
+  </div>`);
+ const readCfg=()=>{const d=Object.fromEntries(new FormData(el.querySelector('#reportForm')));
+  const filters={};for(const k of ['username','host','protocol','severity']){
+   const v=(d['f_'+k]||'').trim();if(v)filters[k]=v;}
+  return {title:d.title,subtitle:d.subtitle,logo_text:d.logo_text,
+   days:+d.days||30,date_from:d.date_from||'',date_to:d.date_to||'',
+   chart_type:d.chart_type,theme:d.theme,page_size:d.page_size,
+   orientation:d.orientation,filters,
+   sections:[...el.querySelectorAll('.report-section:checked')].map(x=>x.value)};};
+ el.querySelector('#reportForm').onsubmit=async e=>{e.preventDefault();
+  S.reportCfg=readCfg();
+  const slot=el.querySelector('#reportPreview');
+  slot.innerHTML='<span class="spin"></span> Building preview…';
+  try{S.reportData=await post('/api/reports/preview',S.reportCfg);
+   slot.innerHTML=reportPreviewHtml(S.reportData);}
+  catch(err){slot.innerHTML='<div class="error">'+esc(err.message)+'</div>';}};
+ const download=async(kind,btn)=>{S.reportCfg=readCfg();
+  await busy(btn,async()=>{try{
+   const r=await fetch('/api/reports/'+kind,{method:'POST',
+    credentials:'same-origin',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(S.reportCfg)});
+   if(!r.ok){let d=null;try{d=await r.json()}catch(e){}
+    throw new Error((d&&d.error)||('Request failed ('+r.status+')'));}
+   const blob=await r.blob();const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);
+   a.download='mosgate-report.'+kind;a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   toast('Report '+kind.toUpperCase()+' downloaded.');
+  }catch(err){toast(err.message,'err');}});};
+ const pdfBtn=el.querySelector('#reportPdf');
+ if(pdfBtn)pdfBtn.onclick=e=>download('pdf',e.target);
+ const csvBtn=el.querySelector('#reportCsv');
+ if(csvBtn)csvBtn.onclick=e=>download('csv',e.target);
+ const saveBtn=el.querySelector('#reportSaveTpl');
+ if(saveBtn)saveBtn.onclick=()=>{S.reportCfg=readCfg();
+  const back=openModal(`<h3>Save report template</h3>
+   <form id="tplForm"><label>Template name</label><input name="name" required>
+   ${isSuperAdmin()?'<label class="check"><input type="checkbox" name="shared"> Share with everyone (Super Admin)</label>':''}
+   <div class="actions"><button class="btn primary">Save template</button>
+   <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+  back.querySelector('#tplForm').onsubmit=async e=>{e.preventDefault();
+   const d=Object.fromEntries(new FormData(e.target));
+   try{await post('/api/reports/templates',{name:d.name.trim(),
+     config:S.reportCfg,shared:!!d.shared});
+    closeModal();toast('Template saved.');renderManage();}
+   catch(err){toast(err.message,'err');}};};}
+function reportPreviewHtml(d){
+ const cfg=d.config||{};
+ let html=`<div class="chartcard"><h4>${esc(cfg.logo_text||'MosGate')} · ${esc(cfg.title||'Report')}</h4>
+  <p class="muted small">Generated ${esc(fmtDate(d.generated_at))} · preview charts match the PDF</p>
+  <div class="reportkpis">${(d.kpis||[]).map(k=>`<div class="reportkpi">
+   <span>${esc(k.label)}</span><strong>${esc(k.value)}</strong></div>`).join('')}</div></div>`;
+ for(const section of cfg.sections||[]){
+  if(section==='sessions_table'){
+   html+=`<div class="chartcard"><h4>Recent sessions</h4>
+    ${(d.sessions||[]).length?`<table><thead><tr><th>When</th><th>User</th><th>Host</th><th>Protocol</th><th>Status</th></tr></thead><tbody>
+    ${d.sessions.map(x=>`<tr><td>${esc(fmtDate(x.created_at))}</td><td>${esc(x.username||'')}</td>
+     <td>${esc(x.connection_name||'')}</td><td>${esc(x.protocol||'')}</td><td>${esc(x.status||'')}</td></tr>`).join('')}
+    </tbody></table>`:'<p class="muted">No sessions in range.</p>'}</div>`;continue;}
+  if(section==='audit_table'){
+   html+=`<div class="chartcard"><h4>Recent audit</h4>
+    ${(d.audit||[]).length?`<table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Object</th><th>Detail</th></tr></thead><tbody>
+    ${d.audit.map(x=>`<tr><td>${esc(fmtDate(x.ts))}</td><td>${esc(x.username||'')}</td>
+     <td class="mono">${esc(x.action||'')}</td><td>${esc(x.obj||'')}</td><td>${esc(x.detail||'')}</td></tr>`).join('')}
+    </tbody></table>`:'<p class="muted">No audit entries in range.</p>'}</div>`;continue;}
+  if(!d.charts||!(section in d.charts))continue;
+  html+=`<div class="chartcard"><h4>${esc(d.titles?.[section]||section)}</h4>${d.charts[section]}</div>`;}
+ return html;}
+
+async function loadHelp(){try{S.help=await api('/api/help');renderSidebar();}
+ catch(e){S.help=null;/* help panel hidden gracefully */}}
+function renderHelp(el){const topics=S.help||{};
+ el.innerHTML=manageShell('Help','MosGate help topics.',
+  Object.keys(topics).length?Object.entries(topics).map(([title,text])=>
+   `<div class="card"><h3>${esc(title)}</h3><p style="white-space:pre-wrap;line-height:1.65">${esc(text)}</p></div>`).join('')
+  :'<div class="empty"><b>No help topics available</b></div>');}
+
+/* ---------- pinned audit log ---------- */
+function logParams(){const f=S.logFilters;const p=new URLSearchParams();
+ const ms={'1h':36e5,'24h':864e5,'7d':6048e5,'30d':2592e6}[f.range]||864e5;
+ p.set('from',new Date(Date.now()-ms).toISOString());
+ if(f.user)p.set('user',f.user);if(f.severity)p.set('severity',f.severity);
+ if(f.q)p.set('q',f.q);p.set('per','100');return p;}
+async function loadAuditLog(quiet){const el=$('#auditLog');if(!el)return;
+ const exp=$('#logExport');
+ if(exp){const p=logParams();p.delete('per');exp.href='/api/audit/export.csv?'+p.toString();}
+ try{const d=await api('/api/audit?'+logParams().toString());
+  const items=asList(d,'items');
+  el.innerHTML=items.length?items.map(a=>
+   `<span class="sev-${esc(a.severity||'info')}">${esc(fmtDate(a.ts))} ${esc(a.username||'system')} ${esc(a.action||'')} ${esc(a.object||'')} ${esc(a.detail||'')}</span>`
+  ).join('\n'):'No audit entries in this range.';
+ }catch(e){if(!quiet)el.textContent='Audit log unavailable: '+e.message;}}
+
+/* ---------- editors ---------- */
+const triState=(name,label,val)=>`<label>${label}</label><select name="${name}">
+ <option value="" ${val==null?'selected':''}>Inherit</option>
+ <option value="true" ${val===true?'selected':''}>Yes</option>
+ <option value="false" ${val===false?'selected':''}>No</option></select>`;
+const triVal=v=>v===''?null:v==='true';
+function policyFields(p){p=p||{};return `<div class="formgrid">
+ <div><label>RDP quality (folder/connection policy)</label><select name="pol_rdp_quality">
+  <option value="" ${!p.rdp_quality?'selected':''}>Inherit</option>
+  ${['efficient','balanced','quality'].map(q=>`<option value="${q}" ${p.rdp_quality===q?'selected':''}>${q[0].toUpperCase()+q.slice(1)}</option>`).join('')}
+ </select></div>
+ <div>${triState('pol_disable_copy','Disable clipboard copy',p.disable_copy)}</div>
+ <div>${triState('pol_disable_paste','Disable clipboard paste',p.disable_paste)}</div>
+ <div>${triState('pol_read_only','Read-only session',p.read_only)}</div>
+ <div><label>Session limit (minutes, blank = inherit)</label>
+ <input name="pol_session_minutes" type="number" min="1" value="${esc(p.session_minutes??'')}"></div></div>`;}
+const readPolicy=d=>({disable_copy:triVal(d.pol_disable_copy),
+ disable_paste:triVal(d.pol_disable_paste),read_only:triVal(d.pol_read_only),
+ rdp_quality:d.pol_rdp_quality||null,
+ session_minutes:d.pol_session_minutes?+d.pol_session_minutes:null});
+const folderOptions=(sel,excludeId,ownOnly)=>`<option value="">— Unfiled / none —</option>`+
+ S.folders.filter(f=>String(f.id)!==String(excludeId||'')
+  &&(!ownOnly||isMine(f)||String(f.id)===String(sel||'')))
+ .map(f=>`<option value="${esc(f.id)}" ${String(sel)===String(f.id)?'selected':''}>${esc(f.name)}${isMine(f)?' (mine)':''}</option>`).join('');
+const credOptions=sel=>`<option value="">— Inherit / none —</option>`+
+ S.vault.map(v=>`<option value="${esc(v.id)}" ${String(sel)===String(v.id)?'selected':''}>🔒 ${esc(v.name)} (${esc(v.kind)})</option>`).join('');
+
+/* ---------- assignments (link folder/host/credential to users/profiles) ---------- */
+function assignmentFields(current,visibleToAll){
+ if(!hasPerm('assignments.manage'))
+  return `<p class="muted small" style="margin-top:12px">Private to you by default — only you (and Super Admins, for oversight) can see this. Sharing it with other users or making it visible to all needs an administrator with the assignments permission.</p>`;
+ return `<h3 style="margin-top:14px;font-size:13px">Linked users / profiles</h3>
+ <p class="muted small">Strict visibility: non-Super-Admins see this only if ticked below
+ (folder links are inherited by hosts inside), if they created it, or if
+ Visible to all users is ticked. No ticks = Super-Admin-only.</p>
+ <label class="check"><input type="checkbox" id="visibleToAll" ${visibleToAll?'checked':''}>
+  Visible to all users</label>
+ <div class="assignbox" id="assignBox" data-current='${esc(JSON.stringify(current||[]))}'>
+  <span class="spin"></span> Loading users &amp; profiles…</div>`;}
+async function fillAssignments(back){
+ const box=back.querySelector('#assignBox');if(!box)return;
+ let current=[];try{current=JSON.parse(box.dataset.current||'[]');}catch(e){}
+ const has=(t,id)=>current.some(a=>a.subject_type===t&&String(a.subject_id)===String(id));
+ try{const d=await api('/api/assignments?object_type=connection&object_id=1');
+  box.innerHTML=`<b class="small">Profiles</b>`+
+   (d.profiles||[]).map(x=>`<label class="check"><input type="checkbox" class="assign-check"
+     data-type="profile" value="${esc(x.id)}" ${has('profile',x.id)?'checked':''}> ${esc(x.label)}</label>`).join('')+
+   `<b class="small">Users</b>`+
+   (d.users||[]).map(x=>`<label class="check"><input type="checkbox" class="assign-check"
+     data-type="user" value="${esc(x.id)}" ${has('user',x.id)?'checked':''}> ${esc(x.label)}</label>`).join('');
+ }catch(e){box.innerHTML='<span class="muted small">Assignments unavailable: '+esc(e.message)+'</span>';}}
+function readAssignments(back){
+ const box=back.querySelector('#assignBox');if(!box)return undefined;
+ return [...box.querySelectorAll('.assign-check:checked')]
+  .map(cb=>({subject_type:cb.dataset.type,subject_id:+cb.value}));}
+function readVisibility(back,body){
+ const a=readAssignments(back);if(a!==undefined)body.assignments=a;
+ const v=back.querySelector('#visibleToAll');
+ if(v)body.visible_to_all=!!v.checked;}
+function connectionEditor(c,presetFolder){const isNew=!c;c=c||{protocol:'rdp',options:{},policy:{}};
+ const o=c.options||{};
+ const back=openModal(`<h3>${isNew?'New':'Edit'} connection</h3>
+ <form id="connForm">
+  <div class="formgrid">
+   <div><label>Name</label><input name="name" required value="${esc(c.name||'')}"></div>
+   <div><label>Protocol</label><select name="protocol" id="connProto">
+    ${['rdp','ssh','vnc','telnet'].map(p=>`<option ${c.protocol===p?'selected':''}>${p}</option>`).join('')}</select></div>
+   <div><label>Hostname / IP</label><input name="hostname" required value="${esc(c.hostname||'')}"></div>
+   <div><label>Port</label><input name="port" type="number" min="1" max="65535" value="${esc(c.port||{rdp:3389,ssh:22,vnc:5900,telnet:23}[c.protocol])}"></div>
+   <div><label>Username</label><input name="username" value="${esc(c.username||'')}"></div>
+   <div class="rdp-only"><label>Domain (RDP)</label><input name="domain" value="${esc(c.domain||'')}"></div>
+   <div><label>Folder</label><select name="folder_id">${folderOptions(c.folder_id??presetFolder,null,!canWrite())}</select></div>
+   <div><label>Vault credential</label><select name="credential_id">${credOptions(c.credential_id)}</select></div>
+   <div><label>Tags (comma separated)</label><input name="tags" value="${esc((c.tags||[]).join(', '))}"></div>
+   <div><label>MAC address (Wake-on-LAN)</label><input name="mac" value="${esc(o.mac||'')}" placeholder="aa:bb:cc:dd:ee:ff"></div>
+  </div>
+  <div class="rdp-only"><div class="formgrid">
+   <div><label>RDP security</label><select name="security">
+    ${['any','nla','tls','rdp'].map(s=>`<option ${o.security===s?'selected':''}>${s}</option>`).join('')}</select></div>
+   <div><label class="check" style="margin-top:32px"><input type="checkbox" name="ignore_cert" ${o.ignore_cert?'checked':''}> Ignore certificate errors</label></div>
+   <div><label>RDP quality preset</label><select name="rdp_quality">
+    <option value="" ${!o.rdp_quality?'selected':''}>Inherit (folder / Settings default: Efficient)</option>
+    ${[['efficient','Efficient — 16-bit, effects off (smallest)'],
+       ['balanced','Balanced — 24-bit, font smoothing on'],
+       ['quality','Quality — 24-bit, all effects on']]
+      .map(([v,l])=>`<option value="${v}" ${o.rdp_quality===v?'selected':''}>${l}</option>`).join('')}
+   </select><div class="muted small">Applies to the next session. Existing RDP connections inherit Efficient unless changed.</div></div>
+  </div></div>
+  <div class="ssh-only"><div class="formgrid">
+   <div><label>SSH font size</label><input name="font_size" type="number" min="8" max="32" value="${esc(o.font_size||'')}"></div>
+   <div><label>SSH colour scheme</label><select name="color_scheme">
+    ${['','black-white','gray-black','green-black','white-black'].map(s=>
+     `<option value="${s}" ${o.color_scheme===s?'selected':''}>${s||'Default'}</option>`).join('')}</select></div>
+   <div><label>Expected host key (optional)</label><input name="host_key" value="${esc(o.host_key||'')}"></div>
+  </div></div>
+  <label>Notes</label><textarea name="notes">${esc(c.notes||'')}</textarea>
+  <label class="check"><input type="checkbox" name="favourite" ${c.favourite?'checked':''}> Favourite</label>
+  <h3 style="margin-top:14px;font-size:13px">Policy overrides</h3>
+  ${policyFields(c.policy)}
+  <p class="muted small">Recording policy: all non-Super-Admin sessions are recorded (no opt-out); Super Admin sessions are off by default with an opt-in in Settings. Recordings are Super-Admin-only.</p>
+  ${assignmentFields(c.assignments,c.visible_to_all)}
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add connection':'Save changes'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div>
+ </form>`,true);
+ const syncProto=()=>{const p=back.querySelector('#connProto').value;
+  back.querySelectorAll('.rdp-only').forEach(n=>n.style.display=p==='rdp'?'':'none');
+  back.querySelectorAll('.ssh-only').forEach(n=>n.style.display=p==='ssh'?'':'none');};
+ back.querySelector('#connProto').addEventListener('change',e=>{syncProto();
+  const port=back.querySelector('[name=port]');
+  if([3389,22,5900,23].includes(+port.value))port.value={rdp:3389,ssh:22,vnc:5900,telnet:23}[e.target.value];});
+ syncProto();fillAssignments(back);
+ back.querySelector('#connForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const body={name:d.name.trim(),protocol:d.protocol,hostname:d.hostname.trim(),
+   port:+d.port||null,username:d.username.trim(),domain:d.domain?.trim()||'',
+   folder_id:d.folder_id||null,credential_id:d.credential_id||null,
+   tags:d.tags.split(',').map(t=>t.trim()).filter(Boolean),
+   favourite:!!d.favourite,notes:d.notes,
+   options:{security:d.security||'any',ignore_cert:!!d.ignore_cert,
+    rdp_quality:d.rdp_quality||null,
+    font_size:d.font_size?+d.font_size:null,color_scheme:d.color_scheme||'',
+    host_key:d.host_key?.trim()||'',mac:d.mac.trim()},
+   policy:readPolicy(d)};
+  readVisibility(back,body);
+  try{const r=isNew?await post('/api/connections',body)
+     :await put('/api/connections/'+encodeURIComponent(c.id),body);
+   closeModal();toast(isNew?'Connection added.':'Connection saved.');
+   await refreshAll();if(r&&r.id)selectConnection(r.id);
+  }catch(err){toast(err.message,'err');}};}
+function folderEditor(f){const isNew=!f;f=f||{policy:{}};
+ const back=openModal(`<h3>${isNew?'New':'Edit'} folder</h3>
+ <form id="folderForm">
+  <label>Name</label><input name="name" required value="${esc(f.name||'')}">
+  <label>Parent folder</label><select name="parent_id">${folderOptions(f.parent_id,f.id,!hasPerm('folders.manage'))}</select>
+  <label>Vault credential (inherited by connections)</label>
+  <select name="credential_id">${credOptions(f.credential_id)}</select>
+  <h3 style="margin-top:14px;font-size:13px">Folder policy (inherited)</h3>
+  ${policyFields(f.policy)}
+  ${assignmentFields(f.assignments,f.visible_to_all)}
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add folder':'Save changes'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`,true);
+ fillAssignments(back);
+ back.querySelector('#folderForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const body={name:d.name.trim(),parent_id:d.parent_id||null,
+   credential_id:d.credential_id||null,policy:readPolicy(d)};
+  readVisibility(back,body);
+  try{if(isNew)await post('/api/folders',body);
+   else await put('/api/folders/'+encodeURIComponent(f.id),body);
+   closeModal();toast('Folder saved.');await refreshAll();
+  }catch(err){toast(err.message,'err');}};}
+function vaultEditor(v){const isNew=!v;v=v||{kind:'password'};
+ const back=openModal(`<h3>${isNew?'New':'Edit / rotate'} credential</h3>
+ <p>The secret is write-only — it is never shown again after saving.</p>
+ <form id="vaultForm">
+  <label>Name</label><input name="name" required value="${esc(v.name||'')}">
+  <label>Kind</label><select name="kind" id="vaultKind">
+   <option value="password" ${v.kind==='password'?'selected':''}>Password</option>
+   <option value="ssh_key" ${v.kind==='ssh_key'?'selected':''}>SSH private key</option></select>
+  <label>Username</label><input name="username" value="${esc(v.username||'')}">
+  <label id="secretLabel">Secret${isNew?'':' (leave blank to keep current)'}</label>
+  <span id="secretSlot"></span>
+  <label>Notes</label><textarea name="notes">${esc(v.notes||'')}</textarea>
+  ${assignmentFields(v.assignments,v.visible_to_all)}
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add to vault':'Save / rotate'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+ const syncSecret=()=>{const kind=back.querySelector('#vaultKind').value;
+  back.querySelector('#secretSlot').innerHTML=kind==='ssh_key'
+   ?'<textarea name="secret" rows="7" autocomplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>'
+   :'<input name="secret" type="password" autocomplete="new-password">';};
+ back.querySelector('#vaultKind').addEventListener('change',syncSecret);syncSecret();
+ fillAssignments(back);
+ back.querySelector('#vaultForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  if(isNew&&!d.secret)return toast('Enter the secret.','warn');
+  const body={name:d.name.trim(),kind:d.kind,username:d.username.trim(),notes:d.notes};
+  readVisibility(back,body);
+  if(d.secret){body.secret=d.secret;body.password=d.secret;}
+  try{if(isNew)await post('/api/vault',body);
+   else await put('/api/vault/'+encodeURIComponent(v.id),body);
+   closeModal();toast('Credential saved.');await refreshAll();
+   if(S.manage==='vault')renderManage();
+  }catch(err){toast(err.message,'err');}};}
+function userEditor(u){const isNew=!u;u=u||{role:'Operator'};
+ const back=openModal(`<h3>${isNew?'New':'Edit'} user</h3>
+ <form id="userForm">
+  <label>Username</label><input name="username" required value="${esc(u.username||'')}" ${isNew?'':'readonly'}>
+  <label>Display name</label><input name="display_name" value="${esc(u.display_name||'')}">
+  <label>RBAC profile</label><select name="profile_id">
+   ${(S.profiles.length?S.profiles:[{id:'',name:u.role||'Operator'}])
+    .map(pr=>`<option value="${esc(pr.id)}" ${String(u.profile_id||'')===String(pr.id)||(!u.profile_id&&u.role===pr.name)?'selected':''}>${esc(pr.name)}${pr.locked?' (locked)':''}</option>`).join('')}</select>
+  <label class="check"><input type="checkbox" name="active" ${u.active===false||u.active===0?'':'checked'}> Active</label>
+  <label>Password${isNew?'':' (leave blank to keep current)'}</label>
+  <input name="password" type="password" autocomplete="new-password" ${isNew?'required minlength="10"':''}>
+  <div class="actions"><button class="btn primary" type="submit">${isNew?'Add user':'Save changes'}</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+ back.querySelector('#userForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  const body={username:d.username.trim(),display_name:d.display_name.trim(),
+   profile_id:d.profile_id?+d.profile_id:null,active:!!d.active};
+  if(d.password)body.password=d.password;
+  try{if(isNew)await post('/api/users',body);
+   else await put('/api/users/'+encodeURIComponent(u.id),body);
+   closeModal();toast('User saved.');if(S.manage==='users')renderManage();
+  }catch(err){toast(err.message,'err');}};}
+async function totpEnrolModal(){let enrol;
+ try{enrol=await post('/api/me/totp/enrol');}
+ catch(e){return toast(e.message,'err');}
+ const back=openModal(`<h3>Enrol authenticator (TOTP)</h3>
+ <p>Add this secret to your authenticator app, then confirm with a code.
+ ${enrol.otpauth_uri?`<br><a href="${esc(enrol.otpauth_uri)}">Open in authenticator app</a>`:''}</p>
+ <pre class="output">${esc(enrol.secret||'')}</pre>
+ <form id="totpForm"><label>Confirmation code</label>
+ <input name="code" inputmode="numeric" autocomplete="one-time-code" required>
+ <div class="actions"><button class="btn primary" type="submit">Confirm enrolment</button>
+ <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+ back.querySelector('#totpForm').onsubmit=async e=>{e.preventDefault();
+  const code=new FormData(e.target).get('code').trim();
+  try{const r=await post('/api/me/totp/confirm',{code});
+   if(S.user)S.user.totp_enabled=true;renderStatusbar();
+   openModal(`<h3>TOTP enabled</h3>
+    <p>Save these recovery codes somewhere safe — each works once if you lose your authenticator.
+    They will not be shown again.</p>
+    <pre class="output">${esc((r.recovery_codes||[]).join('\n')||'(none returned)')}</pre>
+    <div class="actions"><button class="btn primary" data-act="close-modal">Done</button></div>`);
+  }catch(err){toast(err.message,'err');}};}
+
+/* ---------- bulk / views / export ---------- */
+function bulkMenu(){const el=$('#bulkMenu');if(!el)return;
+ if(el.innerHTML){el.innerHTML='';return;}
+ const n=S.checked.size;
+ el.innerHTML=`<div class="menu"><div class="menu-note">${n?n+' connection(s) selected in the list.':'Tick connections in the List view first.'}</div>
+ <button data-act="bulk" data-id="tag" ${n&&canCreateConn()?'':'disabled'}>Add tag…</button>
+ <button data-act="bulk" data-id="move" ${n&&canCreateConn()?'':'disabled'}>Move to folder…</button>
+ <button data-act="bulk" data-id="favourite" ${n?'':'disabled'}>Mark favourite</button>
+ <button data-act="bulk" data-id="health" ${n?'':'disabled'}>Health check</button></div>`;}
+async function bulkAction(action){$('#bulkMenu').innerHTML='';
+ const ids=[...S.checked];if(!ids.length)return;
+ const run=async value=>{try{const payload={ids,action};if(action==='tag')payload.tag=value;if(action==='move')payload.folder_id=value||null;await post('/api/connections/bulk',payload);
+  toast('Bulk '+action+' applied to '+ids.length+' connection(s).');await refreshAll();}
+  catch(e){toast(e.message,'err');}};
+ if(action==='tag'){const back=openModal(`<h3>Add tag</h3>
+   <form id="bulkTag"><label>Tag</label><input name="value" required>
+   <div class="actions"><button class="btn primary">Apply</button>
+   <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+  back.querySelector('#bulkTag').onsubmit=e=>{e.preventDefault();
+   const v=new FormData(e.target).get('value').trim();closeModal();run(v);};return;}
+ if(action==='move'){const back=openModal(`<h3>Move to folder</h3>
+   <form id="bulkMove"><label>Folder</label><select name="value">${folderOptions('',null,!canWrite())}</select>
+   <div class="actions"><button class="btn primary">Move</button>
+   <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+  back.querySelector('#bulkMove').onsubmit=e=>{e.preventDefault();
+   const v=new FormData(e.target).get('value');closeModal();run(v||null);};return;}
+ run(action==='favourite'?true:null);}
+/* ---------- import wizard (1.1.2) ---------- */
+let importState={files:[],preview:null};
+function importModal(){importState={files:[],preview:null};
+ const back=openModal(`<h3>Import connections</h3>
+ <p class="muted small">mRemoteNG XML (confCons.xml), CSV, or .rdp files (one or many).
+ RDP, SSH, VNC and Telnet import — other protocols are reported as unsupported.
+ mRemoteNG passwords are encrypted with its master password and are <b>not</b> imported.
+ Imports are private to you unless an administrator shares them. Max 2 MB / 1000 items.</p>
+ <label>Files</label>
+ <input type="file" id="importFiles" multiple accept=".xml,.csv,.rdp,.txt">
+ <label>…or paste content</label>
+ <textarea id="importPaste" rows="5" placeholder="Paste mRemoteNG XML, CSV rows, or .rdp content"></textarea>
+ <div class="formgrid">
+  <div><label>Format</label><select id="importFormat">
+   <option value="auto">Auto-detect</option><option value="mremote">mRemoteNG XML</option>
+   <option value="csv">CSV</option><option value="rdp">.rdp</option></select></div>
+  <div><label>CSV template</label><br>
+   <a class="btn sm" href="/api/import/template.csv" download>Download template CSV</a></div>
+ </div>
+ <div id="importPreview"></div>
+ <div class="actions">
+  <button class="btn" type="button" id="importPreviewBtn">Preview</button>
+  <button class="btn primary" type="button" id="importConfirmBtn" disabled>Import</button>
+  <button class="btn" type="button" data-act="close-modal">Cancel</button></div>`,true);
+ const readFiles=async()=>{
+  const input=back.querySelector('#importFiles');
+  const files=[];
+  for(const f of input.files)files.push({filename:f.name,content:await f.text()});
+  const paste=back.querySelector('#importPaste').value.trim();
+  if(paste){const fmt=back.querySelector('#importFormat').value;
+   files.push({filename:fmt==='rdp'?'pasted.rdp':fmt==='csv'?'pasted.csv':fmt==='mremote'?'pasted.xml':'pasted.txt',
+    content:paste});}
+  return files;};
+ back.querySelector('#importPreviewBtn').onclick=async e=>{
+  await busy(e.target,async()=>{try{
+   importState.files=await readFiles();
+   if(!importState.files.length)return toast('Choose a file or paste content first.','warn');
+   const fmt=back.querySelector('#importFormat').value;
+   const d=await post('/api/import/preview',{files:importState.files,format:fmt});
+   importState.preview=d;
+   const counts=Object.entries(d.counts||{}).map(([k,v])=>v+' '+k).join(' · ');
+   back.querySelector('#importPreview').innerHTML=`
+    <h3 style="margin-top:14px;font-size:13px">Preview — ${esc(counts)}</h3>
+    ${d.folders?.length?`<p class="muted small">Folders: ${esc(d.folders.join(', '))}</p>`:''}
+    <div style="max-height:260px;overflow:auto"><table><thead><tr>
+     <th>Name</th><th>Protocol</th><th>Host</th><th>Folder</th><th>Status</th></tr></thead>
+     <tbody>${d.items.map(i=>`<tr><td><b>${esc(i.name)}</b></td>
+      <td>${esc(i.protocol)}</td><td class="mono">${esc(i.hostname)}${i.port?':'+esc(i.port):''}</td>
+      <td>${esc((i.folder_path||[]).join(' / ')||'—')}</td>
+      <td><span class="pill ${i.status==='new'?'':i.status==='duplicate'?'warn':'bad'}">${esc(i.status)}</span>
+      ${i.reason?`<div class="muted small">${esc(i.reason)}</div>`:''}</td></tr>`).join('')}
+     </tbody></table></div>
+    <div class="formgrid">
+     <div><label>Destination folder</label><select id="importDest">
+      ${folderOptions('',null,!canWrite())}</select></div>
+     <div><label>Duplicates</label><select id="importDedupe">
+      <option value="skip">Skip duplicates (default)</option>
+      <option value="import">Import anyway</option>
+      <option value="update">Update existing (mine only)</option></select></div>
+    </div>
+    ${hasPerm('assignments.manage')?`<label class="check">
+      <input type="checkbox" id="importVisibleAll"> Visible to all users</label>`
+     :'<p class="muted small">Imported items will be private to you.</p>'}
+    ${d.has_passwords?`<label class="check">
+      <input type="checkbox" id="importPasswords">
+      Import CSV passwords into the encrypted vault
+      <span class="muted small">(warning: anyone with the CSV can read them; they are never shown or logged here)</span></label>`:''}
+    <label class="check"><input type="checkbox" id="importUserCreds">
+     Create vault entries from usernames only (no password — add secrets later)</label>
+    <p class="muted small">${esc(d.password_note||'')}</p>`;
+   back.querySelector('#importConfirmBtn').disabled=false;
+  }catch(err){toast(err.message,'err');}});};
+ back.querySelector('#importConfirmBtn').onclick=async e=>{
+  await busy(e.target,async()=>{try{
+   const fmt=back.querySelector('#importFormat').value;
+   const body={files:importState.files,format:fmt,
+    destination_folder_id:back.querySelector('#importDest')?.value||null,
+    dedupe:back.querySelector('#importDedupe')?.value||'skip',
+    import_passwords:!!back.querySelector('#importPasswords')?.checked,
+    username_credentials:!!back.querySelector('#importUserCreds')?.checked};
+   const vis=back.querySelector('#importVisibleAll');
+   if(vis)body.visible_to_all=!!vis.checked;
+   const d=await post('/api/import/confirm',body);
+   back.querySelector('#importPreview').innerHTML=`
+    <div class="notice" style="margin-top:12px"><b>Import complete:</b>
+     ${esc(d.created)} created, ${esc(d.updated)} updated,
+     ${esc(d.folders_created)} folder(s) created,
+     ${esc((d.skipped||[]).length)} skipped.</div>
+    ${(d.skipped||[]).length?`<table><thead><tr><th>Skipped</th><th>Status</th><th>Reason</th></tr></thead>
+     <tbody>${d.skipped.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.status)}</td>
+      <td class="small">${esc(x.reason||'')}</td></tr>`).join('')}</tbody></table>`:''}`;
+   back.querySelector('#importConfirmBtn').disabled=true;
+   toast('Import complete: '+d.created+' created.');
+   await refreshAll();
+  }catch(err){toast(err.message,'err');}});};}
+
+function exportCsv(){const rows=filteredConnections();
+ const head=['name','protocol','hostname','port','username','domain','folder','tags','favourite','health_status','health_ms','owner','last_session_at'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv=[head.join(',')].concat(rows.map(c=>[c.name,c.protocol,c.hostname,c.port,
+  c.username,c.domain,folderById(c.folder_id)?.name||'',(c.tags||[]).join(';'),
+  c.favourite?'yes':'no',c.health_status,c.health_ms,c.created_by,c.last_session_at]
+  .map(q).join(','))).join('\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='mosgate-connections.csv';a.click();URL.revokeObjectURL(a.href);}
+async function saveView(){const back=openModal(`<h3>Save current view</h3>
+ <form id="viewForm"><label>View name</label><input name="name" required placeholder="e.g. My critical">
+ <div class="actions"><button class="btn primary">Save view</button>
+ <button class="btn" type="button" data-act="close-modal">Cancel</button></div></form>`);
+ back.querySelector('#viewForm').onsubmit=async e=>{e.preventDefault();
+  const name=new FormData(e.target).get('name').trim();
+  try{await post('/api/me/views',{name,filters:{...S.filters}});
+   S.views=asList(await api('/api/me/views'),'views');closeModal();
+   toast('View saved.');renderFilterBar();}
+  catch(err){toast(err.message,'err');}};}
+
+/* ---------- pop-out ---------- */
+async function renderPopout(){
+ $('#app').innerHTML=`<div class="popout">
+  <header class="topbar"><div class="brand"><img src="/icon.png" alt="Mo">
+   <div><b>MosGate</b></div></div>
+   <span class="spacer"></span><span id="themeSlot">${themeSwitcher()}</span>
+   <button class="btn" onclick="window.close()">Close window</button></header>
+  <div id="popoutHost" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column"></div></div>`;
+ try{S.connections=asList(await api('/api/connections'),'connections');
+  S.folders=asList(await api('/api/folders').catch(()=>[]),'folders');
+  const c=connById(POPOUT_ID);
+  if(!c){$('#popoutHost').innerHTML='<div class="empty"><b>Connection not found</b>It may have been deleted.</div>';return;}
+  document.title='MosGate — '+c.name;await connect(c);
+ }catch(e){$('#popoutHost').innerHTML=`<div class="error" style="margin:14px">${esc(e.message)}</div>`;}}
+
+/* ---------- global actions ---------- */
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-act]');
+ if(!e.target.closest('.menuwrap')){for(const id of ['userMenu','bulkMenu']){
+  const m=document.getElementById(id);if(m&&(!el||!['user-menu','bulk-menu'].includes(el.dataset.act)))m.innerHTML='';}}
+ if(!e.target.closest('#snippetsMenuFixed')&&(!el||el.dataset.act!=='snippets-menu'))
+  document.getElementById('snippetsMenuFixed')?.remove();
+ if(!el)return;const act=el.dataset.act,id=el.dataset.id;
+ const c=id?connById(id):null;
+ try{
+ switch(act){
+  case 'close-modal':stopPlayer();closeModal();break;
+  case 'play-recording':playRecording(id,el.dataset.name);break;
+  case 'dismiss-banner':sessionStorage.setItem('mosgate-banner-dismissed','1');renderBanner();break;
+  case 'toggle-sidebar':S.sidebarCollapsed=!S.sidebarCollapsed;
+   lsSet('mosgate-sidebar',S.sidebarCollapsed);
+   $('#a1grid').classList.toggle('sidebar-collapsed',S.sidebarCollapsed);renderSidebar();break;
+  case 'toggle-inspector':S.inspectorCollapsed=!S.inspectorCollapsed;
+   lsSet('mosgate-inspector',S.inspectorCollapsed);
+   $('#a1grid').classList.toggle('inspector-collapsed',S.inspectorCollapsed);renderInspector();break;
+  case 'toggle-section':S.treeSections[id]=S.treeSections[id]===false;
+   lsSet('mosgate-tree-sections',S.treeSections);renderSidebar();break;
+  case 'toggle-folder':e.stopPropagation();
+   S.folderOpen[id]=S.folderOpen[id]===false;lsSet('mosgate-folders-open',S.folderOpen);
+   renderSidebar();break;
+  case 'select-folder':if(e.target.closest('[data-act="toggle-folder"],.mini'))break;
+   S.filters.folder_id=String(S.filters.folder_id)===String(id)?'':id;
+   renderSidebar();renderFilterBar();renderCentreList();break;
+  case 'select-conn':if(e.altKey)selectConnection(id);
+   else if(c)openConnection(c);break;
+  case 'inspect-conn':e.stopPropagation();selectConnection(id);break;
+  case 'filter-tag':S.filters.tag=S.filters.tag===id?'':id;
+   renderSidebar();renderFilterBar();renderCentreList();break;
+  case 'manage':S.manage=id;renderSidebar();renderCentre();break;
+  case 'close-manage':S.manage=null;renderSidebar();renderCentre();break;
+  case 'insp-tab':S.inspectorTab=id;renderInspector();break;
+  case 'toggle-bottom':S.bottomCollapsed=!S.bottomCollapsed;
+   lsSet('mosgate-bottom-collapsed',S.bottomCollapsed);
+   $('#bottom').classList.toggle('bottom-collapsed',S.bottomCollapsed);
+   el.textContent=S.bottomCollapsed?'▸':'▾';if(!S.bottomCollapsed)loadAuditLog();break;
+  case 'new-connection':connectionEditor(null,el.dataset.folder||null);break;
+  case 'edit-connection':connectionEditor(c);break;
+  case 'new-folder':folderEditor(null);break;
+  case 'edit-folder':folderEditor(folderById(id));break;
+  case 'delete-folder':{const f=folderById(id);
+   if(await confirmModal('Delete folder',
+    `Delete folder <b>${esc(f?.name||'')}</b>? Connections inside are kept and become unfiled.`)){
+    await del('/api/folders/'+encodeURIComponent(id),{confirm:true});
+    toast('Folder deleted.');await refreshAll();}break;}
+  case 'connect':if(c)openConnection(c);break;
+  case 'popout':window.open('/console/'+encodeURIComponent(id),'_blank');break;
+  case 'popout-active':{const s=S.sessions.get(S.activeSess);
+   if(s)window.open('/console/'+encodeURIComponent(s.connectionId),'_blank');break;}
+  case 'activate-sess':focusSessionTab(id);
+   if(S.split&&!S.splitSess)
+    S.splitSess=[...S.sessions.keys()].find(k=>k!==id)||null;
+   renderSessionTabs();break;
+  case 'tab-menu':{e.stopPropagation();const r=el.getBoundingClientRect();
+   showTabMenu(id,r.left,r.bottom+4);break;}
+  case 'duplicate-session':{document.getElementById('tabMenu')?.remove();
+   const s=S.sessions.get(id);const cc=s&&connById(s.connectionId);
+   if(cc)connect(cc,{duplicate:true});break;}
+  case 'popout-session':{document.getElementById('tabMenu')?.remove();
+   const s=S.sessions.get(id);
+   if(s)window.open('/console/'+encodeURIComponent(s.connectionId),'_blank');break;}
+  case 'split-with':{document.getElementById('tabMenu')?.remove();
+   if(S.sessions.size<2){toast('Open a second session to split.','warn');break;}
+   S.split=true;
+   if(id===S.activeSess)
+    S.splitSess=[...S.sessions.keys()].find(k=>k!==id)||null;
+   else S.splitSess=id;
+   S.manage=null;S.showList=false;renderCentre();renderSessionTabs();
+   for(const s of S.sessions.values())resizeSession(s);break;}
+  case 'inspect-session':{document.getElementById('tabMenu')?.remove();
+   const s=S.sessions.get(id);if(s)selectConnection(s.connectionId);break;}
+  case 'close-sess':{const s=S.sessions.get(id);if(s)await closeSessionTab(s);break;}
+  case 'disconnect-sess':{const s=S.sessions.get(id);
+   if(s)teardownSession(s);break;}
+  case 'reconnect':{const s=S.sessions.get(id);const cc=s&&connById(s.connectionId);
+   document.getElementById('tabMenu')?.remove();
+   if(s&&cc)connect(cc,{reuse:s});else renderSessionTabs();break;}
+  case 'toggle-split':S.split=!S.split;
+   if(S.split)S.splitSess=[...S.sessions.keys()].find(k=>k!==S.activeSess)||null;
+   renderSessionTabs();
+   for(const s of S.sessions.values())resizeSession(s);break;
+  case 'cad':{const s=S.sessions.get(id);
+   if(s?.client&&s.state==='connected'){for(const ks of [65507,65513,65535])
+    s.client.sendKeyEvent(1,ks);
+    for(const ks of [65535,65513,65507])s.client.sendKeyEvent(0,ks);}break;}
+  case 'fullscreen':{const s=S.sessions.get(id);
+   if(s)s.pane.requestFullscreen?.().catch(()=>toast('Fullscreen was blocked by the browser.','warn'));break;}
+  case 'broadcast':broadcastModal();break;
+  case 'files':{const s=S.sessions.get(id);if(s)filesModal(s);break;}
+  case 'shadow-watch':case 'shadow-control':{
+   const live=(S.manageData.live||[]).find(x=>String(x.id)===String(id));
+   if(live)connect({id:live.connection_id,name:live.connection_name,
+     protocol:live.protocol,hostname:live.hostname},
+    {shadowOf:live.id,shadowControl:act==='shadow-control',
+     shadowOwner:live.username,duplicate:true});
+   break;}
+  case 'shadow-toggle-control':{const s=S.sessions.get(id);
+   if(s&&s.shadowOf){const c=connById(s.connectionId)||
+     {id:s.connectionId,name:s.name,protocol:s.protocol,hostname:''};
+    connect(c,{reuse:s,shadowOf:s.shadowOf,
+     shadowControl:!s.shadowControl,shadowOwner:s.shadowOwner});}
+   break;}
+  case 'session-commands':S.sessionLogFilters={user:'',host:'',
+    protocol:'',q:'',session_id:id};S.manage='sessionlog';
+    renderSidebar();renderCentre();break;
+  case 'anomaly-ack':await put('/api/anomalies/'+encodeURIComponent(id),
+    {status:'acknowledged'});renderManage();refreshStatus().catch(()=>{});break;
+  case 'anomaly-dismiss':await put('/api/anomalies/'+encodeURIComponent(id),
+    {status:'dismissed'});renderManage();refreshStatus().catch(()=>{});break;
+  case 'new-macro':macroEditor(null);break;
+  case 'edit-macro':macroEditor((S.manageData.macros||[])
+    .find(m=>String(m.id)===String(id)));break;
+  case 'delete-macro':if(await confirmModal('Delete macro',
+    'Delete this macro?')){await del('/api/macros/'+encodeURIComponent(id),
+    {confirm:true});renderManage();}break;
+  case 'run-macro':{const m=(S.manageData.macros||[])
+    .find(x=>String(x.id)===String(id));if(m)await runMacro(m);break;}
+  case 'mp4-export':{
+   const quality=prompt('MP4 quality: efficient (720p), balanced or quality','efficient');
+   if(quality===null)break;
+   const d=await post('/api/recordings/'+encodeURIComponent(id)+'/mp4',
+    {quality:quality.trim().toLowerCase()||'efficient'});
+   toast('MP4 export queued (job '+d.job_id+') — progress below.');
+   renderManage();break;}
+  case 'mp4-cancel':await post('/api/recordings/mp4/'+
+    encodeURIComponent(id)+'/cancel');renderManage();break;
+  case 'mp4-delete':await del('/api/recordings/mp4/'+
+    encodeURIComponent(id),{confirm:true});renderManage();break;
+  case 'snippets-menu':snippetsMenu(el);break;
+  case 'insert-snippet':{const sn=S.snippets.find(x=>String(x.id)===String(id));
+   const s=S.sessions.get(S.activeSess);
+   document.getElementById('snippetsMenuFixed')?.remove();
+   if(!s||s.protocol!=='ssh'||!['connected','connecting'].includes(s.state))
+    toast('Snippets run in the active SSH session — connect one first (active tab is '+(s?s.protocol.toUpperCase():'none')+').','warn');
+   else if(sn){const queued=s.state==='connecting';
+    sendText(s,sn.command,true);s.viewport.focus();
+    toast(queued?'Snippet queued — runs when the session connects.'
+     :'Snippet sent to '+s.name+' (with Enter).');}break;}
+  case 'new-snippet':document.getElementById('snippetsMenuFixed')?.remove();snippetEditor(null);break;
+  case 'manage-snippets':document.getElementById('snippetsMenuFixed')?.remove();manageSnippetsModal();break;
+  case 'health':await busy(el,async()=>{const r=await post(
+    '/api/connections/'+encodeURIComponent(id)+'/health');
+   toast((c?.name||'Host')+': '+(r.health_status||r.status||'checked')+
+    (r.health_ms!=null?' · '+r.health_ms+' ms':''));await refreshAll();});break;
+  case 'wol':await busy(el,async()=>{await post(
+    '/api/connections/'+encodeURIComponent(id)+'/wol');
+   toast('Wake-on-LAN packet sent to '+(c?.name||'host')+'.');});break;
+  case 'toggle-fav':await put('/api/me/favourites/'+encodeURIComponent(id),
+   {favourite:!c.favourite});await refreshAll();break;
+  case 'duplicate':{const copy={...c};delete copy.id;delete copy.health_status;
+   delete copy.health_ms;delete copy.health_checked_at;delete copy.last_session_at;
+   delete copy.created_by;delete copy.effective_credential_id;delete copy.credential_name;
+   delete copy.assignments;delete copy.visible_to_all;delete copy.folder_name;
+   copy.name=c.name+' (copy)';
+   const r=await post('/api/connections',copy);toast('Connection duplicated.');
+   await refreshAll();if(r?.id)selectConnection(r.id);break;}
+  case 'delete-connection':
+   if(await confirmModal('Delete connection',
+    `Delete <b>${esc(c?.name||'')}</b>? Recordings and audit history are kept.`)){
+    await del('/api/connections/'+encodeURIComponent(id),{confirm:true});
+    if(String(S.selectedId)===String(id))S.selectedId=null;
+    toast('Connection deleted.');await refreshAll();}break;
+  case 'clear-filters':S.filters={protocol:'',status:'',owner:'',folder_id:'',q:'',tag:''};
+   {const gs=$('#globalSearch');if(gs)gs.value='';}
+   renderSidebar();renderFilterBar();renderCentreList();break;
+  case 'toggle-list':S.showList=!S.showList;S.manage=null;
+   renderSidebar();renderFilterBar();renderCentre();break;
+  case 'bulk-menu':bulkMenu();break;
+  case 'bulk':bulkAction(id);break;
+  case 'export-csv':exportCsv();break;
+  case 'import':importModal();break;
+  case 'save-view':saveView();break;
+  case 'apply-view':{const v=S.views.find(x=>String(x.id)===String(id));
+   if(v){S.filters={protocol:'',status:'',owner:'',folder_id:'',q:'',tag:'',...(v.filters||{})};
+    const gs=$('#globalSearch');if(gs)gs.value=S.filters.q||'';
+    renderSidebar();renderFilterBar();renderCentreList();}break;}
+  case 'delete-view':await del('/api/me/views/'+encodeURIComponent(id),{confirm:true});
+   S.views=asList(await api('/api/me/views'),'views');renderFilterBar();break;
+  case 'new-credential':vaultEditor(null);break;
+  case 'edit-credential':vaultEditor(S.vault.find(v=>String(v.id)===String(id)));break;
+  case 'delete-credential':{const v=S.vault.find(x=>String(x.id)===String(id));
+   if(await confirmModal('Delete credential',
+    `Delete vault credential <b>${esc(v?.name||'')}</b>? Connections using it will have no stored secret.`)){
+    await del('/api/vault/'+encodeURIComponent(id),{confirm:true});
+    toast('Credential deleted.');await refreshAll();
+    if(S.manage==='vault')renderManage();}break;}
+  case 'new-user':userEditor(null);break;
+  case 'edit-user':userEditor((S.manageData.users||[]).find(u=>String(u.id)===String(id)));break;
+  case 'delete-user':{const u=(S.manageData.users||[]).find(x=>String(x.id)===String(id));
+   if(await confirmModal('Delete user',`Delete user <b>${esc(u?.username||'')}</b>?`)){
+    await del('/api/users/'+encodeURIComponent(id),{confirm:true});
+    toast('User deleted.');if(S.manage==='users')renderManage();}break;}
+  case 'user-menu':{const m=$('#userMenu');
+   m.innerHTML=m.innerHTML?'':`<div class="menu">
+    <div class="menu-note"><b>${esc(S.user?.display_name||S.user?.username||'')}</b><br>
+     ${esc(S.user?.username||'')} · ${esc(S.user?.role||'')}${S.user?.totp_enabled?' · TOTP on':''}</div><hr>
+    ${isSuperAdmin()?'<button data-act="manage" data-id="telegram">Telegram alerts</button>':''}
+    <button data-act="totp-enrol">${S.user?.totp_enabled?'Re-enrol TOTP':'Enrol TOTP (MFA)'}</button>
+    <hr><button data-act="logout" class="danger">Logout</button></div>`;break;}
+  case 'new-profile':profileEditor(null);break;
+  case 'clone-profile':profileEditor(null,(S.manageData.profiles||[])
+   .find(x=>String(x.id)===String(id)));break;
+  case 'edit-profile':profileEditor((S.manageData.profiles||[])
+   .find(x=>String(x.id)===String(id)));break;
+  case 'delete-profile':{const pr=(S.manageData.profiles||[])
+   .find(x=>String(x.id)===String(id));
+   if(await confirmModal('Delete profile',
+    `Delete RBAC profile <b>${esc(pr?.name||'')}</b>?`)){
+    await del('/api/profiles/'+encodeURIComponent(id),{confirm:true});
+    toast('Profile deleted.');await refreshAll();renderManage();}break;}
+  case 'new-tg-rule':tgRuleEditor(null);break;
+  case 'edit-tg-rule':tgRuleEditor((S.manageData.tgRules||[])
+   .find(x=>String(x.id)===String(id)));break;
+  case 'delete-tg-rule':{const r=(S.manageData.tgRules||[])
+   .find(x=>String(x.id)===String(id));
+   if(await confirmModal('Delete Telegram rule',
+    `Delete rule <b>${esc(r?.name||'')}</b>?`)){
+    await del('/api/telegram/rules/'+encodeURIComponent(id),{confirm:true});
+    toast('Rule deleted.');renderManage();}break;}
+  case 'test-tg-rule':await busy(el,async()=>{
+   await post('/api/telegram/test',{rule_id:+id});
+   toast('Test message sent — check Telegram.');});break;
+  case 'new-syslog':syslogEditor(null);break;
+  case 'edit-syslog':syslogEditor((S.manageData.syslog||[])
+   .find(x=>String(x.id)===String(id)));break;
+  case 'delete-syslog':{const x=(S.manageData.syslog||[])
+   .find(v=>String(v.id)===String(id));
+   if(await confirmModal('Delete syslog destination',
+    `Delete <b>${esc(x?.name||'')}</b>? Queued messages for it are dropped.`)){
+    await del('/api/syslog/'+encodeURIComponent(id),{confirm:true});
+    toast('Destination deleted.');renderManage();}break;}
+  case 'test-syslog':await busy(el,async()=>{
+   await post('/api/syslog/'+encodeURIComponent(id)+'/test');
+   toast('Syslog test message sent.');renderManage();});break;
+  case 'apply-report-template':{const t=(S.manageData.reportTemplates||[])
+   .find(x=>String(x.id)===String(id));
+   if(t){S.reportCfg={...defaultReportCfg(),...(t.config||{})};
+    S.reportData=null;renderManage();}break;}
+  case 'delete-report-template':
+   if(await confirmModal('Delete template','Delete this report template?')){
+    await del('/api/reports/templates/'+encodeURIComponent(id),{confirm:true});
+    toast('Template deleted.');renderManage();}break;
+  case 'totp-enrol':$('#userMenu').innerHTML='';totpEnrolModal();break;
+  case 'logout':logout();break;
+ }
+ }catch(err){toast(err.message,'err');}});
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+  if(e.target.closest?.('.viewport'))return; /* let the remote session have it */
+  e.preventDefault();const gs=$('#globalSearch');
+  if(gs){gs.focus();gs.select();}return;}
+ if(e.key==='Escape'){
+  if(S.modalOpen)closeModal();
+  document.getElementById('tabMenu')?.remove();
+  for(const id of ['userMenu','bulkMenu']){
+   const m=document.getElementById(id);if(m)m.innerHTML='';}
+  document.getElementById('snippetsMenuFixed')?.remove();
+  return;}
+ /* Session tab shortcuts. Ctrl+Tab/Ctrl+W are reserved by browsers
+    for browser tabs, so Alt-based keys are the reliable ones;
+    Ctrl+Tab is still attempted where the browser allows it. */
+ const tabKeys=[...S.sessions.keys()];
+ if(!tabKeys.length||S.modalOpen)return;
+ const cycle=dir=>{const i=tabKeys.indexOf(S.activeSess);
+  focusSessionTab(tabKeys[(i+dir+tabKeys.length)%tabKeys.length]);};
+ if(e.ctrlKey&&e.key==='Tab'){e.preventDefault();
+  cycle(e.shiftKey?-1:1);return;}
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey){
+  if(e.key===']'){e.preventDefault();cycle(1);}
+  else if(e.key==='['){e.preventDefault();cycle(-1);}
+  else if(/^[1-9]$/.test(e.key)&&tabKeys[+e.key-1]){
+   e.preventDefault();focusSessionTab(tabKeys[+e.key-1]);}
+  else if(e.key.toLowerCase()==='w'&&S.activeSess){
+   e.preventDefault();const s=S.sessions.get(S.activeSess);
+   if(s)closeSessionTab(s);}}});
+boot();
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Connections Name="Connections" Export="false">
+  <Node Name="Imported Servers" Type="Container">
+    <Node Name="Linux" Type="Container">
+      <Node Name="imp-ssh-112" Type="Connection" Protocol="SSH2"
+            Hostname="192.0.2.10" Port="2222" Username="demo"
+            Password="ENCRYPTED-PLACEHOLDER" Description="demo ssh" />
+    </Node>
+    <Node Name="imp-rdp-112" Type="Connection" Protocol="RDP"
+          Hostname="192.0.2.20" Port="3389" Username="administrator"
+          Domain="EXAMPLE" Password="ENCRYPTED-PLACEHOLDER" />
+    <Node Name="imp-vnc-112" Type="Connection" Protocol="VNC"
+          Hostname="192.0.2.30" Port="5900" />
+    <Node Name="imp-telnet-112" Type="Connection" Protocol="Telnet"
+          Hostname="192.0.2.40" Port="23" />
+  </Node>
+</Connections>

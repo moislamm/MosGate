@@ -1,0 +1,3 @@
+name,protocol,hostname,port,username,domain,folder,tags,notes,password
+imp-csv-ssh-112,ssh,192.0.2.50,22,csvuser,,CSV Imports,"demo,csv",from csv,csv-secret-112
+imp-csv-bad-112,ssh,not a host!,22,,,,,invalid row,

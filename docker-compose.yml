@@ -1,0 +1,52 @@
+version: "2.4"
+
+# MosGate — app published on 8081 (HTTP) / 8444 (HTTPS, self-signed
+# by default). guacd is internal only (no host port): only the
+# MosGate app may call it, on mosgate-net.
+# guacd image: official Apache Guacamole guacd, pinned 1.5.5
+# (matches the vendored guacamole-common-js 1.5.5 client).
+
+services:
+  mosgate-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mosgate:1.2.1
+    container_name: mosgate-app
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      MOSGATE_DATA: /data
+      MOSGATE_RECORDINGS: /recordings
+      MOSGATE_PORT: "8080"
+      MOSGATE_HTTPS_PORT: "8443"
+      MOSGATE_GUACD_HOST: guacd
+      MOSGATE_GUACD_PORT: "4822"
+    ports:
+      - "8081:8080"
+      - "8444:8443"
+    volumes:
+      - mosgate-data:/data
+      - mosgate-recordings:/recordings
+    networks:
+      - mosgate-net
+    depends_on:
+      - guacd
+
+  guacd:
+    image: guacamole/guacd:1.5.5
+    container_name: mosgate-guacd
+    restart: unless-stopped
+    mem_limit: 384m
+    volumes:
+      - mosgate-recordings:/recordings
+    networks:
+      - mosgate-net
+
+volumes:
+  mosgate-data:
+  mosgate-recordings:
+
+networks:
+  mosgate-net:
+    driver: bridge
