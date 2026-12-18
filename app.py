@@ -52,7 +52,7 @@ official guacamole-common-js 1.5.5 (guacamole-common.min.js):
     as numeric strings (e.g. "0" success, "515" upstream error).
 """
 import base64, csv, math, gzip, hashlib, hmac, io, ipaddress, json, os, re
-import secrets, select, socket, sqlite3, ssl, struct, threading, time
+import queue, secrets, select, socket, sqlite3, ssl, struct, threading, time
 import urllib.parse, urllib.request, uuid
 from codecs import getincrementaldecoder
 from datetime import datetime, timedelta, timezone
@@ -61,7 +61,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("MOSGATE_DATA", "/data"))
 DB_PATH = DATA_DIR / "mosgate.db"
@@ -149,7 +149,7 @@ HELP = {
     "Snippets": "Snippets button in the session tab bar: click a snippet to run it (typed with Enter) in the active SSH session; if that session is still connecting it is queued and runs on connect. Create/edit/delete personal snippets, and global snippets with the snippets.manage permission. Broadcast types a command, with Enter, into the SSH tabs you tick (connecting tabs are queued). Clicking a session pane focuses it for keyboard input; keys typed while a session connects are queued, not dropped. Manage in the left nav is grouped (Sessions & recordings, Access, Monitoring, Data, Integrations, System) and each group collapses; the group containing the open page stays expanded.",
     "Import": "Manage -> Data -> Import / Export (per user): mRemoteNG XML (confCons.xml), CSV (download the template; MosGate Export CSV also imports) and .rdp files (one or many). Preview first: each item shows new / duplicate / unsupported / invalid with a reason; RDP, SSH, VNC and Telnet import — HTTP and other mRemoteNG protocols are reported unsupported. Choose a destination folder and duplicate handling (skip by default, import anyway, or update your own existing hosts). Imports are private to you unless an administrator with the assignments permission shares them. mRemoteNG passwords are encrypted with its master password and are NOT imported — hosts arrive without passwords; optionally create vault entries from usernames only. If a CSV has a password column you may tick to import those passwords into the encrypted vault; they are never shown or logged. Max 2 MB / 1000 items per import.",
     "Shadowing, files, macros": "Live sessions (Manage -> Sessions & recordings) needs sessions.shadow (Super Admin by default, grantable per profile): watch a live session read-only in a tab, or take control with sessions.shadow.control. The watched user always sees a Watched-by banner — no covert shadowing — and start/stop/control are audited. Shadowing does not give recording access. Files button on an SSH session (files.transfer, Operator+ by default) opens SFTP browse/upload/download/mkdir/rename/delete (25 MB cap, audited); RDP drive redirection and VNC/Telnet file transfer are not available. Macros (macros.manage.own, Operator+ for your own) run a command set over SSH on selected hosts now, or on a schedule with macros.schedule (Admin+ by default; daily/weekly/interval, Europe/London default). Destructive-looking commands and plaintext secrets warn and need confirmation.",
-    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps — Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Password-prompt input is stored only as ******** (fixed asterisks, never plaintext or length), inline secrets (password=/--password/URL credentials/tokens) are asterisked in place, and stored rows are re-masked on upgrade; retention follows the session-log setting (30 days default). MP4 export on a recording is Super-Admin-only and ungrantable: queued conversion (Efficient 720p/10fps default, Balanced, Quality), progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes — toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
+    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps \u2014 Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Passwords are never stored: the first lines of a session (login password/passphrase/2FA prompts) and the lines following ssh/scp/sftp/sudo/su/login/enable and similar auth commands are stored only as ******** (fixed asterisks, never plaintext or length), as are inline secrets. Because the gateway cannot see the remote prompt text, this is deliberately fail-safe: a harmless first command after key-based login may show as ******** rather than risk a password leaking. MP4 export of recordings (Recordings -> MP4) is Super-Admin-only and ungrantable: queued conversion with progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes \u2014 toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
     "Limits": "Browser limits apply: smartcard/USB redirection is not available; RDP drive redirection is off (use SFTP on SSH). Approvals, Screen Wall and HTTPS consoles are Stage 2. LDAP/Entra sign-in is a later stage — local accounts plus TOTP for now.",
 }
 
@@ -811,8 +811,8 @@ def init_db():
         c.execute("UPDATE telegram_rules SET enabled=0, bot_token_enc='', "
                   "chat_id='' WHERE user_id IN (SELECT id FROM users "
                   "WHERE role<>'Super Admin')")
-        # 1.2.2: session log must never hold a plaintext password —
-        # re-mask stored rows with the hardened patterns.
+        # 1.2.3: session log must never hold a plaintext password —
+        # re-mask stored rows with the auth state machine.
         try:
             remask_session_commands(c)
         except Exception:
@@ -2488,38 +2488,70 @@ class CommandTracker:
 
 def handle_command_line(context, line):
     """Session command log (masked, Super-Admin-only) + Telegram
-    rule matching in memory. The raw line never leaves this
-    function except into the masked session log."""
+    rule matching in memory. Serialized per session: auth-mask
+    state transitions must happen in typed order (1.2.3 — spawning
+    a thread per line let a password line overtake the ssh line
+    that should have masked it). A masked line is never dispatched
+    to Telegram/syslog in raw form."""
     if not line:
         return 0
-    log_session_command(context, line)
-    context["prev_line"] = line
-    event = {"type": "command", "trigger": "command", "source": "sessions",
-             "action": "session.command",
-             "username": context.get("username", ""),
-             "user": context.get("username", ""),
-             "host": context.get("host", ""),
-             "connection": context.get("connection", ""),
-             "obj": context.get("connection", ""),
-             "protocol": context.get("protocol", "ssh"),
-             "folder_id": context.get("folder_id"),
-             "severity": "info", "detail": "SSH command matched a rule",
-             "command": line, "ts": now_iso(),
-             "title": "SSH command matched",
-             "event_key": f"command:{context.get('username','')}:"
-                          f"{context.get('host','')}"}
-    sent = dispatch_telegram_event(event)
-    try:
-        with connect() as c:
-            # Syslog gets metadata only, never the command text.
-            safe = dict(event)
-            safe.pop("command", None)
-            enqueue_syslog(c, safe)
-            c.commit()
-    except Exception:
-        pass
-    process_syslog_queue()
-    return sent
+    lock = context.setdefault("_lock", threading.RLock())
+    with lock:
+        stored, masked = _advance_mask_state(context, line)
+        log_session_command(context, line, prepared=(stored, masked))
+        # Never retain a secret in context memory.
+        context["prev_line"] = stored
+        event = {"type": "command", "trigger": "command",
+                 "source": "sessions", "action": "session.command",
+                 "username": context.get("username", ""),
+                 "user": context.get("username", ""),
+                 "host": context.get("host", ""),
+                 "connection": context.get("connection", ""),
+                 "obj": context.get("connection", ""),
+                 "protocol": context.get("protocol", "ssh"),
+                 "folder_id": context.get("folder_id"),
+                 "severity": "info",
+                 "detail": "SSH command matched a rule",
+                 "command": stored if masked else line,
+                 "ts": now_iso(), "title": "SSH command matched",
+                 "event_key": f"command:{context.get('username','')}:"
+                              f"{context.get('host','')}"}
+        sent = dispatch_telegram_event(event)
+        try:
+            with connect() as c:
+                # Syslog gets metadata only, never the command text.
+                safe = dict(event)
+                safe.pop("command", None)
+                enqueue_syslog(c, safe)
+                c.commit()
+        except Exception:
+            pass
+        process_syslog_queue()
+        return sent
+
+def enqueue_command_line(context, line):
+    """Queue a completed line for in-order handling on a per-session
+    worker, so tunnel input never blocks on DB/Telegram yet mask
+    state can never be raced by out-of-order threads (1.2.3)."""
+    if not line:
+        return
+    lock = context.setdefault("_lock", threading.RLock())
+    with lock:
+        q = context.get("_queue")
+        if q is None:
+            q = queue.Queue()
+            context["_queue"] = q
+            def _worker(_q=q, _ctx=context):
+                while True:
+                    item = _q.get()
+                    if item is None:
+                        return
+                    try:
+                        handle_command_line(_ctx, item)
+                    except Exception:
+                        pass
+            threading.Thread(target=_worker, daemon=True).start()
+        q.put(line)
 
 
 # ------------------------------------------------- 1.2.1 bundle engines
@@ -2534,21 +2566,43 @@ _shadow_lock = threading.Lock()
 _mp4_cancel = set()
 _mp4_lock = threading.Lock()
 
-# A typed line matching this probably triggers a no-echo prompt;
-# the following line(s) are the secret and are stored ONLY as MASK.
-_PASSWORD_PROMPT_PREV = re.compile(
-    r"(?i)^\s*(sudo\b|su\b|doas\b|ssh\b|scp\b|sftp\b|passwd\b|"
-    r"smbpasswd\b|mysql\b|mariadb\b|psql\b|login\b|enable\b|"
-    r"docker\s+login\b|vault\s+login\b|aws\s+configure\b|"
-    r"gpg\b|htpasswd\b|cryptsetup\b|kinit\b|runas\b|"
-    r"ansible-vault\b|npm\s+login\b|az\s+login\b|"
-    r"read\s+-[a-z]*s|configure\b.*password|"
-    r".*\b(password|passphrase|pin|verification code|"
-    r"one[- ]time code)\b.*$)")
-# Prompts that ask twice (new + retype, or username + password).
-_TWO_LINE_PROMPT = re.compile(
-    r"(?i)^\s*(passwd\b|smbpasswd\b|login\b|htpasswd\b|"
-    r"docker\s+login\b|aws\s+configure\b|ansible-vault\b)")
+# --- Session-log password masking: fail-safe auth state machine ---
+# The gateway cannot see remote prompt text (guacd output arrives as
+# image instructions), so masking is state-based, never output-based
+# (1.2.3; Mo: "ssh login passwords are still visible"). Rules:
+#  * The first INITIAL_MASK_LINES lines of every SSH/Telnet session
+#    are masked: initial login may prompt for username, host-key
+#    confirmation, password/passphrase and 2FA before any command
+#    exists to trigger masking. A harmless first command after
+#    key-based login may therefore show as ******** — acceptable;
+#    a leaked password is not.
+#  * After an auth command (anywhere in the line: compound commands,
+#    sudo ssh, pipelines), the next N lines are masked to cover
+#    host-key yes/no, passphrase, password, retries and 2FA.
+#  * A masked line that itself is an auth command (nested ssh typed
+#    as the first remote command) extends the mask window.
+INITIAL_MASK_LINES = 4
+_AUTH_COMMAND_COUNTS = [
+    # network auth: host-key + passphrase + password + 2FA/retry
+    (r"ssh|scp|sftp|rsync|telnet|ftp|ssh-add", 5),
+    (r"ssh-keygen", 4),
+    (r"sudo|doas|su|runas|enable", 3),
+    (r"passwd|smbpasswd|htpasswd|login", 4),
+    (r"mysql|mariadb|psql|mongo|mongosh|redis-cli", 3),
+    (r"docker\s+login|vault\s+login|npm\s+login|az\s+login|"
+     r"aws\s+configure|ansible-vault", 4),
+    (r"kinit|cryptsetup|gpg|keytool|openssl\s+passwd", 3),
+    (r"git\s+(?:clone|push|pull|fetch)", 3),
+    (r"read\s+-[a-z]*s", 2),
+]
+_AUTH_COMMAND_RES = [
+    (re.compile(r"(?i)(?:^|[;&|(`]\s*|\b(?:sudo|doas|command|exec|"
+                r"time|nohup|nice|env(?:\s+\w+=\S+)*)\s+)"
+                r"(?:\S*/)?(?:" + pat + r")\b"), count)
+    for pat, count in _AUTH_COMMAND_COUNTS]
+_SECRET_WORD_RE = re.compile(
+    r"(?i)\b(password|passphrase|pin|verification code|"
+    r"one[- ]time code|otp|2fa)\b")
 # Lines that embed a secret with no reliable sub-pattern: mask whole.
 _WHOLE_LINE_SECRET = re.compile(
     r"(?i)(chpasswd|\|\s*(?:sudo\s+-S|passwd)\b|"
@@ -2556,64 +2610,96 @@ _WHOLE_LINE_SECRET = re.compile(
     r"\buseradd\b[^|;]*\s-p\s|\busermod\b[^|;]*\s-p\s|"
     r"create\s+secret\b|kubectl\b[^|;]*secret)")
 
-def mask_command_line(line, prev_line=""):
-    """(stored_text, masked) for the session command log.
-
-    Password-prompt input must never be stored: when the previous
-    completed line looks like it triggered a password prompt (sudo,
-    su, ssh, passwd, login...), this line is stored only as a mask.
-    Secret-looking assignments are redacted in place. When in doubt,
-    mask. The original line is used only in memory for Telegram
-    command-rule matching, exactly as before 1.2.1."""
+def auth_mask_count(line):
+    """How many following lines to mask after this line (0 = none).
+    Auth commands are detected anywhere in the line, so compound
+    commands (cd /tmp; ssh host) and wrappers (sudo ssh host) count."""
     text = str(line or "")
-    if prev_line and _PASSWORD_PROMPT_PREV.search(str(prev_line)):
+    count = 0
+    for pattern, n in _AUTH_COMMAND_RES:
+        if pattern.search(text):
+            count = max(count, n)
+    if count == 0 and _SECRET_WORD_RE.search(text):
+        count = 2
+    return count
+
+# Back-compat name for older callers/tests.
+_PASSWORD_PROMPT_PREV = _AUTH_COMMAND_RES[0][0]
+
+def mask_command_line(line, prev_line=""):
+    """(stored_text, masked) for one line in isolation. When the
+    previous line was an auth command this line is a prompt answer
+    and is stored only as a mask; inline secrets are redacted."""
+    text = str(line or "")
+    if prev_line and auth_mask_count(prev_line) > 0:
         return MASK, True
     if _WHOLE_LINE_SECRET.search(text):
-        # Keep the command shape, mask every argument token that
-        # could be the secret: when uncertain, mask the whole line.
         return MASK, True
     out = redact_text(text)
     return out[:2000], out != text
 
-def log_session_command(context, line):
-    """Store one completed SSH/Telnet command line (masked as
-    needed). Follows recording policy via context['log_enabled']:
-    non-Super-Admin always, Super Admin only when opted in."""
-    if not context.get("log_enabled", True):
-        return
-    if context.get("mask_next", 0) > 0:
-        # Answer to a password prompt (incl. retype): asterisks only.
-        context["mask_next"] -= 1
+def _advance_mask_state(context, line):
+    """(stored, masked) for the next typed line, advancing the
+    per-session auth-mask state. Caller holds context['_lock']."""
+    if "mask_next" not in context:
+        context["mask_next"] = INITIAL_MASK_LINES
+    pending = int(context.get("mask_next") or 0)
+    auth = auth_mask_count(line)
+    if pending > 0:
         stored, masked = MASK, True
+        remaining = pending - 1
     else:
         stored, masked = mask_command_line(
             line, context.get("prev_line", ""))
-    if _PASSWORD_PROMPT_PREV.search(str(line or "")):
-        context["mask_next"] = 2 if _TWO_LINE_PROMPT.search(
-            str(line or "")) else 1
-    try:
-        with connect() as c:
-            c.execute(
-                "INSERT INTO session_commands(session_id,username,"
-                "connection_name,host,protocol,command,masked,ts,epoch) "
-                "VALUES(?,?,?,?,?,?,?,?,?)",
-                (context.get("session_id", ""),
-                 context.get("username", ""),
-                 context.get("connection", ""), context.get("host", ""),
-                 context.get("protocol", "ssh"), stored,
-                 1 if masked else 0, now_iso(), now_ts()))
-            c.commit()
-    except Exception:
-        pass
+        remaining = 0
+    context["mask_next"] = max(remaining, auth)
+    return stored, masked
+
+def log_session_command(context, line, prepared=None):
+    """Store one completed SSH/Telnet command line (masked as
+    needed). Follows recording policy via context['log_enabled']:
+    non-Super-Admin always, Super Admin only when opted in. Mask
+    state advances even when logging is disabled, so toggling or
+    shadow-control contexts can never desync it."""
+    lock = context.setdefault("_lock", threading.RLock())
+    with lock:
+        if prepared is None:
+            prepared = _advance_mask_state(context, line)
+        stored, masked = prepared
+        if not context.get("log_enabled", True):
+            return
+        try:
+            with connect() as c:
+                c.execute(
+                    "INSERT INTO session_commands(session_id,username,"
+                    "connection_name,host,protocol,command,masked,ts,"
+                    "epoch) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (context.get("session_id", ""),
+                     context.get("username", ""),
+                     context.get("connection", ""),
+                     context.get("host", ""),
+                     context.get("protocol", "ssh"), stored,
+                     1 if masked else 0, now_iso(), now_ts()))
+                c.commit()
+        except Exception:
+            pass
 
 def remask_session_commands(c):
-    """1.2.2: re-mask any stored session-log row that still matches
-    a secret pattern (older heuristic gaps). Returns rows changed;
-    values are never printed/logged."""
+    """Re-mask stored session-log rows with the 1.2.3 state machine:
+    per session, the first lines and lines following auth commands
+    are masked (ambiguous rows after ssh/sudo are masked, never
+    kept). Returns rows changed; values are never printed/logged."""
     changed = 0
-    for row in c.execute(
-            "SELECT id,command,masked FROM session_commands").fetchall():
-        stored, masked = mask_command_line(row["command"])
+    rows = c.execute(
+        "SELECT id,session_id,command,masked FROM session_commands "
+        "ORDER BY session_id, epoch, id").fetchall()
+    state = {}
+    for row in rows:
+        ctx = state.setdefault(row["session_id"],
+                               {"mask_next": INITIAL_MASK_LINES,
+                                "prev_line": ""})
+        stored, masked = _advance_mask_state(ctx, row["command"])
+        ctx["prev_line"] = stored
         if stored != row["command"] or (masked and not row["masked"]):
             c.execute("UPDATE session_commands SET command=?,masked=1 "
                       "WHERE id=?", (stored, row["id"]))
@@ -8655,15 +8741,14 @@ class Handler(BaseHTTPRequestHandler):
                         "log_enabled":
                             recording_enabled_for_user(user),
                         "prev_line": "",
+                        "mask_next": INITIAL_MASK_LINES,
                         "folder_id": conn.get("folder_id")})
                 def _on_key(keysym, pressed, _t=tracker):
                     if _t is None:
                         return
                     line = _t.feed_key(keysym, pressed)
                     if line:
-                        threading.Thread(
-                            target=handle_command_line,
-                            args=(_t.context, line), daemon=True).start()
+                        enqueue_command_line(_t.context, line)
                 reason, code, client_closed = tunnel_pipe(
                     sock, guacd_sock, parser, queued,
                     deadline_epoch=(started + max_minutes * 60

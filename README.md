@@ -98,8 +98,11 @@ search and tabs — plus the enterprise controls a team actually needs.
   (queued conversion with progress/cancel; 720p Efficient default).
 - **Session command log** for SSH/Telnet: timestamped completed
   command lines, searchable, CSV export — passwords are never
-  stored: prompt answers and inline secrets show only as fixed
-  `********` asterisks.
+  stored: masking is a fail-safe auth state machine, so the first
+  lines of a session (login password/passphrase/2FA) and the lines
+  after ssh/scp/sftp/sudo/su/login/enable-style auth commands
+  (including nested ssh, host-key confirmations and retries) show
+  only as fixed `********` asterisks.
 - RDP quality presets (Efficient default / Balanced / Quality) shrink
   sessions and recordings.
 
@@ -164,12 +167,22 @@ and `mosgate-recordings`. Back both up together.
 python3 -m unittest discover -s tests
 ```
 
-112 tests covering auth/RBAC, strict visibility, self-service,
+124 tests covering auth/RBAC, strict visibility, self-service,
 import, recording policy, shadowing/file/macro/anomaly/session-log
 permission gates, masking, and the MP4 renderer.
 
 ## Changelog
 
+- **1.2.3** — session-log password masking hardened (security fix):
+  masking is now a fail-safe auth state machine — the first lines of
+  every SSH/Telnet session (initial login password/passphrase/2FA)
+  and the lines following ssh/scp/sftp/sudo/su/login/enable-style
+  auth commands (compound and nested ssh, host-key confirmations,
+  retries) are stored only as `********`, with stored rows re-masked
+  on upgrade; a harmless first command after key-based login may
+  show as `********` rather than risk a leaked password. Also:
+  Inspect (ⓘ / Alt+click / tab-menu Inspect) now expands a collapsed
+  inspector and shows Details without connecting.
 - **1.2.2** — split/fullscreen console flicker fixed (stable sizing,
   one settled resize, fullscreen toolbar overlays); filter toolbar
   removed, Import / Export moved to Manage -> Data and scoped per

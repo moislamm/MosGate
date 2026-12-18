@@ -104,7 +104,7 @@ def make_credential(cookie=None, **overrides):
 
 class A_PureTests(unittest.TestCase):
     def test_version_and_roles(self):
-        self.assertEqual(app.VERSION, "1.2.2")
+        self.assertEqual(app.VERSION, "1.2.3")
         self.assertEqual(set(app.role_permissions("Super Admin")),
                          set(app.PERMISSIONS))
         self.assertNotIn("users.manage", app.role_permissions("Admin"))
@@ -412,7 +412,7 @@ class A_PureTests(unittest.TestCase):
         # Click-to-open with focus-existing dedupe (mRemote-style).
         self.assertIn("function openConnection(c)", html)
         self.assertIn("focusSessionTab(existing.key)", html)
-        self.assertIn("if(e.altKey)selectConnection(id)", html)
+        self.assertIn("if(e.altKey)inspectConnection(id)", html)
         self.assertIn('data-act="inspect-conn"', html)
         self.assertNotIn("double-click to connect", html)
         self.assertNotIn("dblclick", html)
@@ -547,7 +547,7 @@ class B_ApiTests(unittest.TestCase):
     def test_healthz_and_status_unauthenticated(self):
         status, data, _ = req("GET", "/healthz")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "1.2.2")
+        self.assertEqual(data["version"], "1.2.3")
         self.assertFalse(data["setup_required"])
         status, data, _ = req("GET", "/api/status")
         self.assertEqual(status, 200)
@@ -2667,7 +2667,7 @@ class F_Release110Tests(unittest.TestCase):
         try:
             n = app.handle_command_line(
                 {"username": "xyz", "host": "srv1", "connection": "Srv1",
-                 "protocol": "ssh"},
+                 "protocol": "ssh", "mask_next": 0},
                 "reboot --password=hunter2secret")
         finally:
             app.telegram_send = orig
@@ -3519,7 +3519,7 @@ class K_Bundle120Tests(unittest.TestCase):
         ctx = {"username": "operator1", "host": "h1",
                "connection": "box", "protocol": "ssh",
                "session_id": "sess-test-120", "log_enabled": True,
-               "prev_line": ""}
+               "prev_line": "", "mask_next": 0}
         app.log_session_command(ctx, "sudo id")
         ctx["prev_line"] = "sudo id"
         app.log_session_command(ctx, "FakePass123!")
@@ -3795,7 +3795,7 @@ class M_Release122Tests(unittest.TestCase):
         ctx = {"username": "operator1", "host": "h",
                "connection": "box", "protocol": "ssh",
                "session_id": "sess-test-122", "log_enabled": True,
-               "prev_line": ""}
+               "prev_line": "", "mask_next": 0}
         for line in ("passwd", "NewPass123!", "NewPass123!"):
             app.log_session_command(ctx, line)
             ctx["prev_line"] = line
@@ -3821,3 +3821,97 @@ class M_Release122Tests(unittest.TestCase):
         self.assertGreaterEqual(changed, 1)
         self.assertNotIn("legacysecret", row[0])
         self.assertIn("********", row[0])
+
+
+class N_SessionLogMask123Tests(unittest.TestCase):
+    """1.2.3: ssh login passwords must never reach the session log.
+    State-based fail-safe masking (Mo 2026-12-18)."""
+
+    def _run(self, session_id, lines, established=True):
+        ctx = {"username": "operator1", "host": "h", "connection": "box",
+               "protocol": "ssh", "session_id": session_id,
+               "log_enabled": True, "prev_line": ""}
+        if established:
+            ctx["mask_next"] = 0
+        for line in lines:
+            app.handle_command_line(ctx, line)
+        with app.connect() as c:
+            return [r[0] for r in c.execute(
+                "SELECT command FROM session_commands "
+                "WHERE session_id=? ORDER BY id", (session_id,))]
+
+    def test_initial_login_password_masked(self):
+        rows = self._run("sess-123-initial",
+                         ["FakePass123!", "whoami"], established=False)
+        self.assertNotIn("FakePass123", json.dumps(rows))
+        self.assertEqual(rows[0], "********")
+
+    def test_ssh_hostkey_retry_and_2fa_masked(self):
+        rows = self._run("sess-123-ssh",
+                         ["ssh user@host", "yes", "WrongPass1",
+                          "FakePass123!", "123456", "whoami"])
+        self.assertEqual(rows[0], "ssh user@host")
+        self.assertNotIn("FakePass123", json.dumps(rows))
+        self.assertNotIn("WrongPass1", json.dumps(rows))
+        self.assertEqual(rows[1:5], ["********"] * 4)
+
+    def test_compound_and_sudo_ssh_masked(self):
+        for sid, first in (("sess-123-compound", "cd /tmp; ssh user@host"),
+                           ("sess-123-sudossh", "sudo ssh user@host"),
+                           ("sess-123-port", "ssh -p 2222 user@host"),
+                           ("sess-123-scp", "scp file user@host:/tmp/")):
+            rows = self._run(sid, [first, "FakePass123!"])
+            self.assertNotIn("FakePass123", json.dumps(rows), first)
+            self.assertEqual(rows[1], "********", first)
+
+    def test_nested_ssh_extends_mask(self):
+        rows = self._run("sess-123-nested",
+                         ["ssh a@h1", "FakePass123!", "ssh b@h2",
+                          "FakePass123!", "whoami"])
+        self.assertNotIn("FakePass123", json.dumps(rows))
+        self.assertEqual(rows[1:], ["********"] * 4)
+
+    def test_key_auth_first_command_masked_tradeoff(self):
+        # Documented fail-safe tradeoff: cannot distinguish key-auth
+        # first command from a password prompt answer.
+        rows = self._run("sess-123-keyauth", ["ssh user@host", "whoami"])
+        self.assertEqual(rows, ["ssh user@host", "********"])
+
+    def test_sudo_su_enable_telnet_masked(self):
+        for sid, first in (("sess-123-sudo", "sudo id"),
+                           ("sess-123-su", "su -"),
+                           ("sess-123-enable", "enable"),
+                           ("sess-123-telnet", "telnet host")):
+            rows = self._run(sid, [first, "FakePass123!"])
+            self.assertEqual(rows[1], "********", first)
+
+    def test_retro_remask_auth_rows(self):
+        with app.connect() as c:
+            for i, cmd in enumerate(
+                    ["ssh user@host", "yes", "LegacyPass9", "whoami"]):
+                c.execute(
+                    "INSERT INTO session_commands(session_id,username,"
+                    "connection_name,host,protocol,command,masked,ts,"
+                    "epoch) VALUES('legacy-123','op','box','h','ssh',"
+                    "?,0,'',?)", (cmd, 2000 + i))
+            app.remask_session_commands(c)
+            c.commit()
+            rows = [r[0] for r in c.execute(
+                "SELECT command FROM session_commands "
+                "WHERE session_id='legacy-123' ORDER BY id")]
+        self.assertNotIn("LegacyPass9", json.dumps(rows))
+        self.assertIn("********", rows)
+
+
+class O_Inspect123Tests(unittest.TestCase):
+    """1.2.3: Inspect expands a collapsed inspector (Mo 2026-12-18)."""
+
+    def test_inspect_expands_inspector_markers(self):
+        html = (app.APP_DIR / "index.html").read_text()
+        self.assertIn("function expandInspector()", html)
+        self.assertIn("function inspectConnection(id)", html)
+        self.assertIn("inspectConnection(id);break;", html)
+        self.assertIn("inspectConnection(s.connectionId)", html)
+        self.assertIn("inspectConnection(c.id)", html)
+        # Explicit inspect clears the persisted collapsed state.
+        self.assertIn("lsSet('mosgate-inspector',false)", html)

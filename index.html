@@ -809,6 +809,16 @@ async function loadHistory(c){const el=$('#inspHistory');if(!el)return;
    :'<p class="muted small">No audit entries for this host yet.</p>'}`;
  }catch(e){el.innerHTML=`<div class="error">${esc(e.message)}</div>`;}}
 function selectConnection(id){S.selectedId=id;renderSidebar();renderCentreList();renderInspector();}
+function expandInspector(){/* 1.2.3: explicit Inspect must be visible —
+ a collapsed inspector made Inspect look like it did nothing. */
+ if(S.inspectorCollapsed){S.inspectorCollapsed=false;
+  lsSet('mosgate-inspector',false);
+  $('#a1grid')?.classList.remove('inspector-collapsed');
+  scheduleAllResizes(300);}
+ const el=$('#inspector');
+ if(el&&window.innerWidth<=900)el.scrollIntoView({behavior:'smooth',block:'start'});}
+function inspectConnection(id){expandInspector();S.inspectorTab='details';
+ selectConnection(id);expandInspector();}
 
 /* ---------- centre: list + sessions ---------- */
 function renderCentre(){
@@ -844,7 +854,7 @@ function renderCentreList(){const wrap=$('#listwrap'),panes=$('#sessionPanes');
  wrap.querySelectorAll('tr[data-row]').forEach(tr=>{
   tr.addEventListener('click',e=>{if(e.target.closest('button,input'))return;
    const c=connById(tr.dataset.row);if(!c)return;
-   if(e.altKey)selectConnection(c.id);else openConnection(c);});});}
+   if(e.altKey)inspectConnection(c.id);else openConnection(c);});});}
 function renderSessionTabs(){const el=$('#sesstabs');if(!el)return;
  const tabs=[...S.sessions.values()];
  const sshTabs=tabs.filter(s=>s.protocol==='ssh'&&s.state==='connected');
@@ -2594,9 +2604,9 @@ document.addEventListener('click',async e=>{
   case 'select-folder':if(e.target.closest('[data-act="toggle-folder"],.mini'))break;
    S.filters.folder_id=String(S.filters.folder_id)===String(id)?'':id;
    renderSidebar();renderCentreList();break;
-  case 'select-conn':if(e.altKey)selectConnection(id);
+  case 'select-conn':if(e.altKey)inspectConnection(id);
    else if(c)openConnection(c);break;
-  case 'inspect-conn':e.stopPropagation();selectConnection(id);break;
+  case 'inspect-conn':e.stopPropagation();inspectConnection(id);break;
   case 'filter-tag':S.filters.tag=S.filters.tag===id?'':id;
    renderSidebar();renderCentreList();break;
   case 'manage':S.manage=id;renderSidebar();renderCentre();break;
@@ -2640,7 +2650,7 @@ document.addEventListener('click',async e=>{
    S.manage=null;renderCentre();renderSessionTabs();
    scheduleAllResizes(120);break;}
   case 'inspect-session':{document.getElementById('tabMenu')?.remove();
-   const s=S.sessions.get(id);if(s)selectConnection(s.connectionId);break;}
+   const s=S.sessions.get(id);if(s)inspectConnection(s.connectionId);break;}
   case 'close-sess':{const s=S.sessions.get(id);if(s)await closeSessionTab(s);break;}
   case 'disconnect-sess':{const s=S.sessions.get(id);
    if(s)teardownSession(s);break;}
