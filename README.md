@@ -167,12 +167,19 @@ and `mosgate-recordings`. Back both up together.
 python3 -m unittest discover -s tests
 ```
 
-124 tests covering auth/RBAC, strict visibility, self-service,
+131 tests covering auth/RBAC, strict visibility, self-service,
 import, recording policy, shadowing/file/macro/anomaly/session-log
 permission gates, masking, and the MP4 renderer.
 
 ## Changelog
 
+- **1.2.4** — session-log masking refined: passwords masked,
+  commands visible. Phase state machine (login -> shell -> auth ->
+  shell) driven by gateway output activity — terminal echo while
+  typing (password prompts do not echo) and output-burst size —
+  so login/ssh/sudo prompt answers store only as `********` while
+  real commands stay visible, including the first command after
+  vault/key auto-login.
 - **1.2.3** — session-log password masking hardened (security fix):
   masking is now a fail-safe auth state machine — the first lines of
   every SSH/Telnet session (initial login password/passphrase/2FA)

@@ -61,7 +61,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("MOSGATE_DATA", "/data"))
 DB_PATH = DATA_DIR / "mosgate.db"
@@ -149,7 +149,7 @@ HELP = {
     "Snippets": "Snippets button in the session tab bar: click a snippet to run it (typed with Enter) in the active SSH session; if that session is still connecting it is queued and runs on connect. Create/edit/delete personal snippets, and global snippets with the snippets.manage permission. Broadcast types a command, with Enter, into the SSH tabs you tick (connecting tabs are queued). Clicking a session pane focuses it for keyboard input; keys typed while a session connects are queued, not dropped. Manage in the left nav is grouped (Sessions & recordings, Access, Monitoring, Data, Integrations, System) and each group collapses; the group containing the open page stays expanded.",
     "Import": "Manage -> Data -> Import / Export (per user): mRemoteNG XML (confCons.xml), CSV (download the template; MosGate Export CSV also imports) and .rdp files (one or many). Preview first: each item shows new / duplicate / unsupported / invalid with a reason; RDP, SSH, VNC and Telnet import — HTTP and other mRemoteNG protocols are reported unsupported. Choose a destination folder and duplicate handling (skip by default, import anyway, or update your own existing hosts). Imports are private to you unless an administrator with the assignments permission shares them. mRemoteNG passwords are encrypted with its master password and are NOT imported — hosts arrive without passwords; optionally create vault entries from usernames only. If a CSV has a password column you may tick to import those passwords into the encrypted vault; they are never shown or logged. Max 2 MB / 1000 items per import.",
     "Shadowing, files, macros": "Live sessions (Manage -> Sessions & recordings) needs sessions.shadow (Super Admin by default, grantable per profile): watch a live session read-only in a tab, or take control with sessions.shadow.control. The watched user always sees a Watched-by banner — no covert shadowing — and start/stop/control are audited. Shadowing does not give recording access. Files button on an SSH session (files.transfer, Operator+ by default) opens SFTP browse/upload/download/mkdir/rename/delete (25 MB cap, audited); RDP drive redirection and VNC/Telnet file transfer are not available. Macros (macros.manage.own, Operator+ for your own) run a command set over SSH on selected hosts now, or on a schedule with macros.schedule (Admin+ by default; daily/weekly/interval, Europe/London default). Destructive-looking commands and plaintext secrets warn and need confirmation.",
-    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps \u2014 Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Passwords are never stored: the first lines of a session (login password/passphrase/2FA prompts) and the lines following ssh/scp/sftp/sudo/su/login/enable and similar auth commands are stored only as ******** (fixed asterisks, never plaintext or length), as are inline secrets. Because the gateway cannot see the remote prompt text, this is deliberately fail-safe: a harmless first command after key-based login may show as ******** rather than risk a password leaking. MP4 export of recordings (Recordings -> MP4) is Super-Admin-only and ungrantable: queued conversion with progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes \u2014 toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
+    "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps \u2014 Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Passwords are never stored: login and ssh/scp/sftp/sudo/su/login/enable prompt answers (including retries and 2FA) are stored only as ******** (fixed asterisks, never plaintext or length), as are inline secrets. Masking uses terminal echo and output-burst signals from the gateway stream, so real commands stay visible — including the first command after vault/key auto-login. A command typed into a no-echo prompt may still mask rather than risk a password leaking. MP4 export of recordings (Recordings -> MP4) is Super-Admin-only and ungrantable: queued conversion with progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes \u2014 toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
     "Limits": "Browser limits apply: smartcard/USB redirection is not available; RDP drive redirection is off (use SFTP on SSH). Approvals, Screen Wall and HTTPS consoles are Stage 2. LDAP/Entra sign-in is a later stage — local accounts plus TOTP for now.",
 }
 
@@ -2444,13 +2444,67 @@ def event_loop():
 # command line). Matched in memory; the command itself is NEVER
 # stored, logged or audited — only rule name + user + host.
 class CommandTracker:
+    """Reconstruct typed lines + collect masking signals (1.2.4).
+
+    Signals per submitted line, from the guacd instruction stream:
+    output activity BEFORE the line was typed (the prompt/banner
+    burst that preceded it), draw activity WHILE typing (terminal
+    echo: commands echo, password prompts do not), and output in a
+    short window AFTER Enter. No output content is ever inspected
+    or stored — only opcode counts/bytes/timing."""
+    DRAW_OPCODES = {"img", "blob", "copy", "rect", "cfill", "arc",
+                    "curve", "line", "stroke", "fill", "distort",
+                    "transform", "move", "shade", "push", "pop",
+                    "reset", "start", "close", "identity", "set",
+                    "unset", "end"}
+
     def __init__(self, context):
-        self.context = context  # username/host/connection/protocol/folder
+        self.context = context
         self.buf = []
         self.ctrl = False
+        self._reset_line_stats()
+        self._pre = {"ops": 0, "bytes": 0, "frames": 0}
+        self._pending = []  # signals dicts awaiting post-Enter output
+        self._last_output_at = 0.0
+        self._last_key_at = 0.0
+
+    def _reset_line_stats(self):
+        self._keys = 0
+        self._echo_ops = 0
+        self._echo_bytes = 0
+        self._first_key_at = 0.0
+        self._typing = False
+
+    def feed_output(self, opcode, nbytes, now=None):
+        now = time.time() if now is None else now
+        self._last_output_at = now
+        draw = opcode in self.DRAW_OPCODES
+        if self._typing:
+            if draw:
+                self._echo_ops += 1
+                self._echo_bytes += nbytes
+        else:
+            self._pre["ops"] += 1
+            self._pre["bytes"] += nbytes
+            if opcode == "sync":
+                self._pre["frames"] += 1
+        # Attribute post-Enter output to recently submitted lines
+        # (late echo from fast typing/paste) until the next line
+        # starts or the decision window passes.
+        for sig in self._pending:
+            if now - sig["entered_at"] <= 0.45 and \
+                    not sig.get("_closed"):
+                sig["post_ops"] += 1
+                sig["post_bytes"] += nbytes
+                if draw:
+                    sig["post_draw_ops"] += 1
+                if opcode == "sync":
+                    sig["post_frames"] += 1
+        self._pending = [sig for sig in self._pending
+                         if now - sig["entered_at"] <= 1.0]
 
     def feed_key(self, keysym, pressed):
-        """Returns a completed command line on Enter, else None."""
+        """Returns (line, signals) on Enter, else None."""
         try:
             keysym = int(keysym)
         except (TypeError, ValueError):
@@ -2460,33 +2514,64 @@ class CommandTracker:
             return None
         if not pressed:
             return None
+        now = time.time()
         if self.ctrl:
             if keysym in (99, 67):  # Ctrl-C abandons the line
                 self.buf = []
+                self._reset_line_stats()
             return None
         if keysym in (65293, 65421):  # Return / KP Enter
             line = "".join(self.buf).strip()
             self.buf = []
-            return line or None
+            signals = {
+                "keys": self._keys,
+                "echo_ops": self._echo_ops,
+                "echo_bytes": self._echo_bytes,
+                "pre_ops": self._pre["ops"],
+                "pre_bytes": self._pre["bytes"],
+                "pre_frames": self._pre["frames"],
+                "post_ops": 0, "post_bytes": 0,
+                "post_draw_ops": 0, "post_frames": 0,
+                "entered_at": now,
+                "type_seconds": (now - self._first_key_at)
+                if self._first_key_at else 0.0,
+            }
+            self._pre = {"ops": 0, "bytes": 0, "frames": 0}
+            self._reset_line_stats()
+            if not line:
+                return None
+            self._pending.append(signals)
+            return line, signals
         if keysym == 65288:  # Backspace
             if self.buf:
                 self.buf.pop()
             return None
+        # First key of a new line closes post-Enter attribution for
+        # the previous line (its output burst is now this line's pre).
+        if not self._typing:
+            self._typing = True
+            self._first_key_at = now
+            for sig in self._pending:
+                sig["_closed"] = True
+        self._last_key_at = now
         if keysym == 65289:  # Tab (completion — keep a space marker)
             self.buf.append(" ")
+            self._keys += 1
             return None
         if 32 <= keysym <= 126:
             self.buf.append(chr(keysym))
+            self._keys += 1
         elif keysym >= 0x01000000:  # Unicode keysym
             try:
                 self.buf.append(chr(keysym - 0x01000000))
+                self._keys += 1
             except ValueError:
                 pass
         if len(self.buf) > 2000:
             self.buf = self.buf[-2000:]
         return None
 
-def handle_command_line(context, line):
+def handle_command_line(context, line, signals=None):
     """Session command log (masked, Super-Admin-only) + Telegram
     rule matching in memory. Serialized per session: auth-mask
     state transitions must happen in typed order (1.2.3 — spawning
@@ -2497,7 +2582,7 @@ def handle_command_line(context, line):
         return 0
     lock = context.setdefault("_lock", threading.RLock())
     with lock:
-        stored, masked = _advance_mask_state(context, line)
+        stored, masked = _advance_mask_state(context, line, signals)
         log_session_command(context, line, prepared=(stored, masked))
         # Never retain a secret in context memory.
         context["prev_line"] = stored
@@ -2529,7 +2614,7 @@ def handle_command_line(context, line):
         process_syslog_queue()
         return sent
 
-def enqueue_command_line(context, line):
+def enqueue_command_line(context, line, signals=None):
     """Queue a completed line for in-order handling on a per-session
     worker, so tunnel input never blocks on DB/Telegram yet mask
     state can never be raced by out-of-order threads (1.2.3)."""
@@ -2546,12 +2631,21 @@ def enqueue_command_line(context, line):
                     item = _q.get()
                     if item is None:
                         return
+                    text, sig = item
+                    # Brief decision window so late echo / the
+                    # post-Enter output burst can be attributed to
+                    # this line before masking is decided (1.2.4).
+                    if sig:
+                        wait = sig.get("entered_at", 0) + 0.35 \
+                            - time.time()
+                        if wait > 0:
+                            time.sleep(wait)
                     try:
-                        handle_command_line(_ctx, item)
+                        handle_command_line(_ctx, text, sig)
                     except Exception:
                         pass
             threading.Thread(target=_worker, daemon=True).start()
-        q.put(line)
+        q.put((line, signals))
 
 
 # ------------------------------------------------- 1.2.1 bundle engines
@@ -2566,24 +2660,34 @@ _shadow_lock = threading.Lock()
 _mp4_cancel = set()
 _mp4_lock = threading.Lock()
 
-# --- Session-log password masking: fail-safe auth state machine ---
-# The gateway cannot see remote prompt text (guacd output arrives as
-# image instructions), so masking is state-based, never output-based
-# (1.2.3; Mo: "ssh login passwords are still visible"). Rules:
-#  * The first INITIAL_MASK_LINES lines of every SSH/Telnet session
-#    are masked: initial login may prompt for username, host-key
-#    confirmation, password/passphrase and 2FA before any command
-#    exists to trigger masking. A harmless first command after
-#    key-based login may therefore show as ******** — acceptable;
-#    a leaked password is not.
-#  * After an auth command (anywhere in the line: compound commands,
-#    sudo ssh, pipelines), the next N lines are masked to cover
-#    host-key yes/no, passphrase, password, retries and 2FA.
-#  * A masked line that itself is an auth command (nested ssh typed
-#    as the first remote command) extends the mask window.
-INITIAL_MASK_LINES = 4
+# --- Session-log password masking: phase state machine (1.2.4) ---
+# Mo 2026-12-18: 1.2.3's blanket windows (first 4 lines, next 5
+# after auth) masked real commands too. The gateway still cannot
+# see prompt TEXT (guacd output is image instructions), but it can
+# see output ACTIVITY, and that separates passwords from commands:
+#  * Echo: terminal commands are echoed back as draw instructions
+#    while typing; password prompts disable echo, so a password
+#    line produces (almost) no draw activity until Enter.
+#  * Output burst before a line: a credential prompt is a small
+#    burst; a shell-ready banner+prompt after login/auth is a
+#    large burst. A large pre-line burst exits the auth phase.
+#  * Phase: initial (login) -> shell -> auth (after ssh/sudo/...)
+#    -> shell. Auth phases have a cap on prompt answers, but exit
+#    as soon as shell-ready output or an echoed command-like line
+#    shows the prompt is over — no blanket line windows.
+#  * Line shape is a secondary signal only: known commands and
+#    command-with-args lines are visible when echoed; unknown
+#    single tokens (username, yes/no, 2FA code, echoed password)
+#    stay masked inside a credential phase.
+# Fail-safe remains for the ambiguous credential phase: a line
+# typed before the shell is ready, with no echo and no command
+# shape, is masked. A command typed into a no-echo prompt or a
+# custom single-word command immediately after auth with only a
+# small output burst may still mask — documented tradeoff.
+INITIAL_MASK_LINES = 4  # legacy contexts/tests only; not a window
+SHELL_READY_PRE_BYTES = 5000
 _AUTH_COMMAND_COUNTS = [
-    # network auth: host-key + passphrase + password + 2FA/retry
+    # cap on prompt answers (host-key/passphrase/password/2FA/retry)
     (r"ssh|scp|sftp|rsync|telnet|ftp|ssh-add", 5),
     (r"ssh-keygen", 4),
     (r"sudo|doas|su|runas|enable", 3),
@@ -2609,11 +2713,36 @@ _WHOLE_LINE_SECRET = re.compile(
     r"\bnet\s+user\s+\S+\s+(?!/)(\S+)|"
     r"\buseradd\b[^|;]*\s-p\s|\busermod\b[^|;]*\s-p\s|"
     r"create\s+secret\b|kubectl\b[^|;]*secret)")
+_KNOWN_COMMANDS = {
+    "whoami", "id", "ls", "ll", "pwd", "cd", "echo", "cat", "tail",
+    "head", "less", "more", "grep", "find", "ps", "top", "htop",
+    "df", "du", "free", "uptime", "hostname", "date", "env",
+    "export", "source", "history", "clear", "exit", "logout",
+    "systemctl", "service", "journalctl", "dmesg", "ip", "ifconfig",
+    "route", "ping", "traceroute", "netstat", "ss", "curl", "wget",
+    "dig", "nslookup", "host", "arp", "show", "configure", "conf",
+    "terminal", "write", "copy", "dir", "cls", "type", "ver",
+    "docker", "kubectl", "git", "python3", "python", "perl", "vi",
+    "vim", "nano", "emacs", "chmod", "chown", "mkdir", "rmdir",
+    "rm", "cp", "mv", "touch", "tar", "zip", "unzip", "apt",
+    "apt-get", "yum", "dnf", "apk", "brew", "select", "insert",
+    "update", "delete", "use", "describe", "desc", "grant",
+    "create", "drop", "alter", "begin", "commit", "rollback",
+    "help", "man", "which", "whereis", "alias", "unalias", "set",
+    "unset", "test", "true", "false", "sleep", "watch", "tail",
+    "mount", "umount", "lsblk", "blkid", "fdisk", "reboot",
+    "shutdown", "poweroff", "halt", "kill", "killall", "jobs",
+    "fg", "bg", "nohup", "xargs", "awk", "sed", "sort", "uniq",
+    "wc", "diff", "cmp", "md5sum", "sha256sum", "openssl",
+    "iptables", "nft", "ufw", "firewall-cmd", "virsh", "qm",
+    "pct", "zpool", "zfs", "lvs", "vgs", "pvs", "smartctl",
+}
+_PROMPT_ANSWERS = {"yes", "no", "y", "n", "fingerprint"}
 
 def auth_mask_count(line):
-    """How many following lines to mask after this line (0 = none).
-    Auth commands are detected anywhere in the line, so compound
-    commands (cd /tmp; ssh host) and wrappers (sudo ssh host) count."""
+    """Cap on prompt answers after this line (0 = not an auth
+    command). Detected anywhere in the line, so compound commands
+    (cd /tmp; ssh host) and wrappers (sudo ssh host) count."""
     text = str(line or "")
     count = 0
     for pattern, n in _AUTH_COMMAND_RES:
@@ -2626,34 +2755,171 @@ def auth_mask_count(line):
 # Back-compat name for older callers/tests.
 _PASSWORD_PROMPT_PREV = _AUTH_COMMAND_RES[0][0]
 
+def _command_like(line):
+    """Secondary shape signal: known command, path invocation,
+    shell operators, or command-with-args whose head is a plain
+    word. Unknown single tokens (username/2FA/echoed password)
+    are not command-like."""
+    text = str(line or "").strip()
+    if not text:
+        return False
+    if text.lower() in _PROMPT_ANSWERS:
+        return False
+    head = re.split(r"[\s;&|]+", text, maxsplit=1)[0]
+    base = head.rsplit("/", 1)[-1].lower()
+    if base in _KNOWN_COMMANDS:
+        return True
+    if head.startswith(("./", "../", "/", "~/")):
+        return True
+    if re.search(r"(\|\||&&|[;|<>])", text):
+        return True
+    # command-with-args: plain-word head + at least one argument
+    # that is not just a bare token pair like a passphrase.
+    parts = text.split()
+    if len(parts) >= 2 and re.fullmatch(r"[A-Za-z][\w.-]*", head) \
+            and any(p.startswith(("-", "/", "~", ".", "$"))
+                    or "=" in p or "/" in p for p in parts[1:]):
+        return True
+    return False
+
+def _echoed(signals):
+    """True/False/None: was the line echoed while typing?"""
+    if not signals:
+        return None
+    keys = int(signals.get("keys") or 0)
+    if keys == 0:
+        return None
+    ops = int(signals.get("echo_ops") or 0)
+    # Each echoed glyph is several draw instructions; a password
+    # line produces none (cursor/sync are not counted as draw).
+    if ops >= 2 or (keys <= 2 and ops >= 1):
+        return True
+    if ops == 0:
+        return False
+    return None
+
+def _shell_ready(signals):
+    """Large output burst before this line = banner/shell prompt,
+    not a lone credential prompt."""
+    if not signals:
+        return False
+    # Bytes only: a login prompt burst is ~2-3 KB of draw
+    # instructions, a banner+shell prompt ~6 KB+ (measured on the
+    # proof stack, 1.2.4). Op counts do not separate them.
+    return (int(signals.get("pre_bytes") or 0)
+            >= SHELL_READY_PRE_BYTES)
+
 def mask_command_line(line, prev_line=""):
-    """(stored_text, masked) for one line in isolation. When the
-    previous line was an auth command this line is a prompt answer
-    and is stored only as a mask; inline secrets are redacted."""
+    """(stored_text, masked) for one line in isolation (no output
+    signals): prompt answer after an auth command, whole-line
+    secrets, and inline redaction."""
     text = str(line or "")
-    if prev_line and auth_mask_count(prev_line) > 0:
+    if prev_line and auth_mask_count(prev_line) > 0 \
+            and not _command_like(text):
         return MASK, True
     if _WHOLE_LINE_SECRET.search(text):
         return MASK, True
     out = redact_text(text)
     return out[:2000], out != text
 
-def _advance_mask_state(context, line):
+def _mask_debug(context, line, signals, phase, decision):
+    if os.environ.get("MOSGATE_MASK_DEBUG") == "1":
+        sig = signals or {}
+        print("mask-debug phase=%s decision=%s len=%d keys=%s "
+              "echo_ops=%s echo_bytes=%s pre_ops=%s pre_bytes=%s "
+              "pre_frames=%s post_ops=%s post_bytes=%s "
+              "post_draw=%s cmd_like=%s" % (
+                  phase, decision, len(str(line or "")),
+                  sig.get("keys"), sig.get("echo_ops"),
+                  sig.get("echo_bytes"), sig.get("pre_ops"),
+                  sig.get("pre_bytes"), sig.get("pre_frames"),
+                  sig.get("post_ops"), sig.get("post_bytes"),
+                  sig.get("post_draw_ops"), _command_like(line)),
+              flush=True)
+
+def _advance_mask_state(context, line, signals=None):
     """(stored, masked) for the next typed line, advancing the
-    per-session auth-mask state. Caller holds context['_lock']."""
-    if "mask_next" not in context:
-        context["mask_next"] = INITIAL_MASK_LINES
-    pending = int(context.get("mask_next") or 0)
-    auth = auth_mask_count(line)
-    if pending > 0:
-        stored, masked = MASK, True
-        remaining = pending - 1
-    else:
-        stored, masked = mask_command_line(
-            line, context.get("prev_line", ""))
-        remaining = 0
-    context["mask_next"] = max(remaining, auth)
-    return stored, masked
+    per-session phase state. Caller holds context['_lock']."""
+    text = str(line or "")
+    if "phase" not in context:
+        # Legacy contexts: mask_next=0 meant an established shell.
+        context["phase"] = ("shell" if context.get("mask_next") == 0
+                            else "initial")
+        context.setdefault("auth_answers", 0)
+        context.setdefault("auth_cap", INITIAL_MASK_LINES)
+    phase = context.get("phase") or "initial"
+    auth = auth_mask_count(text)
+    echoed = _echoed(signals)
+    shell_ready = _shell_ready(signals)
+    cmd_like = _command_like(text)
+    prompt_answer = text.strip().lower() in _PROMPT_ANSWERS
+
+    def visible(next_phase):
+        context["phase"] = next_phase
+        if next_phase == "auth":
+            context["auth_answers"] = 0
+            context["auth_cap"] = auth
+        stored = redact_text(text)[:2000]
+        _mask_debug(context, text, signals, phase, "visible")
+        return stored, stored != text
+
+    def masked(stay_phase):
+        context["phase"] = stay_phase
+        context["auth_answers"] = int(
+            context.get("auth_answers") or 0) + 1
+        _mask_debug(context, text, signals, phase, "masked")
+        return MASK, True
+
+    # Whole-line secrets mask in any phase.
+    if _WHOLE_LINE_SECRET.search(text):
+        return masked(phase)
+    # An auth command typed at a shell (or as the first remote
+    # command) is itself a visible command; it opens auth phase.
+    # In initial/auth phase an echoed auth command likewise means
+    # we reached a shell (nested ssh as first remote command).
+    if auth and (phase == "shell" or echoed or cmd_like):
+        return visible("auth")
+    if phase == "shell":
+        # No-echo line at a shell = an unrecognised credential
+        # prompt (or raw-mode app): mask it and enter auth phase
+        # so retries stay masked; echoed lines are commands.
+        if echoed is False and not cmd_like:
+            context["auth_cap"] = 3
+            return masked("auth")
+        return visible("shell")
+    # initial / auth credential phase.
+    answers = int(context.get("auth_answers") or 0)
+    cap = int(context.get("auth_cap") or INITIAL_MASK_LINES)
+    if shell_ready and echoed is not False and not prompt_answer \
+            and (phase == "auth" or answers >= 1
+                 or context.get("auth_mode") == "auto"):
+        # Banner+prompt burst before this line: shell is ready.
+        # (Initial phase with no answers yet may just be a large
+        # pre-login banner, so the username still masks.)
+        if auth:
+            return visible("auth")
+        return visible("shell")
+    if echoed is False:
+        # Password/passphrase prompt: no echo. Always mask.
+        return masked(phase)
+    if prompt_answer:
+        return masked(phase)
+    if cmd_like and (echoed and (phase == "auth" or answers >= 2
+                                 or context.get("auth_mode")
+                                 == "auto" or shell_ready)
+                     or (echoed is None and answers >= 1)):
+        # Echoed command: key-auth/auto-login reached a shell, or
+        # auth finished and this is the first real command. The
+        # no-signals arm is the retro re-mask path: recognisable
+        # commands already stored visible must stay visible.
+        if auth:
+            return visible("auth")
+        return visible("shell")
+    if answers >= cap and echoed:
+        return visible("shell")
+    # Ambiguous credential-phase line (username, 2FA code, echoed
+    # password, or no signals at all): fail safe and mask.
+    return masked(phase)
 
 def log_session_command(context, line, prepared=None):
     """Store one completed SSH/Telnet command line (masked as
@@ -2685,10 +2951,12 @@ def log_session_command(context, line, prepared=None):
             pass
 
 def remask_session_commands(c):
-    """Re-mask stored session-log rows with the 1.2.3 state machine:
-    per session, the first lines and lines following auth commands
-    are masked (ambiguous rows after ssh/sudo are masked, never
-    kept). Returns rows changed; values are never printed/logged."""
+    """Re-mask stored rows (upgrade path): already-masked rows are
+    left exactly as they are (1.2.4 — they cannot be unmasked and
+    must not change). Unmasked rows are replayed through the
+    shape-aware phase machine without output signals: prompt
+    answers after auth commands and initial-login lines mask,
+    recognisable commands stay visible. Values never printed."""
     changed = 0
     rows = c.execute(
         "SELECT id,session_id,command,masked FROM session_commands "
@@ -2696,13 +2964,20 @@ def remask_session_commands(c):
     state = {}
     for row in rows:
         ctx = state.setdefault(row["session_id"],
-                               {"mask_next": INITIAL_MASK_LINES,
+                               {"phase": "initial", "auth_answers": 0,
+                                "auth_cap": INITIAL_MASK_LINES,
                                 "prev_line": ""})
+        if row["masked"]:
+            # Keep phase roughly in step without touching the row.
+            ctx["auth_answers"] = int(ctx.get("auth_answers") or 0) + 1
+            ctx["prev_line"] = MASK
+            continue
         stored, masked = _advance_mask_state(ctx, row["command"])
         ctx["prev_line"] = stored
-        if stored != row["command"] or (masked and not row["masked"]):
-            c.execute("UPDATE session_commands SET command=?,masked=1 "
-                      "WHERE id=?", (stored, row["id"]))
+        if stored != row["command"] or masked:
+            c.execute("UPDATE session_commands SET command=?,masked=? "
+                      "WHERE id=?",
+                      (stored, 1 if masked else 0, row["id"]))
             changed += 1
     return changed
 
@@ -3766,7 +4041,7 @@ _active_tunnels = {}
 _active_lock = threading.Lock()
 
 def tunnel_pipe(client_sock, guacd_sock, guac_parser, queued,
-                deadline_epoch=None, on_key=None):
+                deadline_epoch=None, on_key=None, on_output=None):
     """Bidirectional pipe: WebSocket frames <-> guacd TCP instructions.
 
     Internal (empty-opcode) client instructions such as the JS client's
@@ -3782,6 +4057,12 @@ def tunnel_pipe(client_sock, guacd_sock, guac_parser, queued,
 
     try:
         if queued:
+            if on_output:
+                for _op, _args, _raw in queued:
+                    try:
+                        on_output(_op, len(_raw))
+                    except Exception:
+                        pass
             to_browser("".join(raw for _, _, raw in queued))
         while True:
             if deadline_epoch and time.time() >= deadline_epoch:
@@ -3813,6 +4094,12 @@ def tunnel_pipe(client_sock, guacd_sock, guac_parser, queued,
                     reason = "gateway closed the session"
                     break
                 instructions = guac_parser.feed(guac_decoder.decode(data))
+                if on_output:
+                    for _op, _args, _raw in instructions:
+                        try:
+                            on_output(_op, len(_raw))
+                        except Exception:
+                            pass
                 if instructions:
                     to_browser("".join(raw for _, _, raw in instructions))
                 for opcode, args, _raw in instructions:
@@ -8741,19 +9028,41 @@ class Handler(BaseHTTPRequestHandler):
                         "log_enabled":
                             recording_enabled_for_user(user),
                         "prev_line": "",
-                        "mask_next": INITIAL_MASK_LINES,
+                        # Shadow-control joins mid-session (shell);
+                        # fresh sessions start in login phase and
+                        # exit it on echo/shell-ready signals.
+                        "phase": ("shell" if session.get("shadow_of")
+                                  else "initial"),
+                        # Vault secret/key supplied: guacd logs in
+                        # itself, first typed line is a command.
+                        # Otherwise guacd prompts in-terminal and
+                        # echoes the password as asterisks, so the
+                        # initial phase must consume username +
+                        # password before trusting command shape.
+                        "auth_mode": ("auto" if credential and
+                                      (credential.get("secret")
+                                       or credential.get("passphrase"))
+                                      else "manual"),
+                        "auth_answers": 0,
+                        "auth_cap": INITIAL_MASK_LINES,
                         "folder_id": conn.get("folder_id")})
                 def _on_key(keysym, pressed, _t=tracker):
                     if _t is None:
                         return
-                    line = _t.feed_key(keysym, pressed)
-                    if line:
-                        enqueue_command_line(_t.context, line)
+                    result = _t.feed_key(keysym, pressed)
+                    if result:
+                        line, signals = result
+                        enqueue_command_line(_t.context, line,
+                                             signals)
+                def _on_output(opcode, nbytes, _t=tracker):
+                    if _t is not None:
+                        _t.feed_output(opcode, nbytes)
                 reason, code, client_closed = tunnel_pipe(
                     sock, guacd_sock, parser, queued,
                     deadline_epoch=(started + max_minutes * 60
                                     if max_minutes else None),
-                    on_key=_on_key if tracker else None)
+                    on_key=_on_key if tracker else None,
+                    on_output=_on_output if tracker else None)
         except OSError as exc:
             reason, code = f"connection lost: {exc}", 515
         finally:

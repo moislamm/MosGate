@@ -104,7 +104,7 @@ def make_credential(cookie=None, **overrides):
 
 class A_PureTests(unittest.TestCase):
     def test_version_and_roles(self):
-        self.assertEqual(app.VERSION, "1.2.3")
+        self.assertEqual(app.VERSION, "1.2.4")
         self.assertEqual(set(app.role_permissions("Super Admin")),
                          set(app.PERMISSIONS))
         self.assertNotIn("users.manage", app.role_permissions("Admin"))
@@ -547,7 +547,7 @@ class B_ApiTests(unittest.TestCase):
     def test_healthz_and_status_unauthenticated(self):
         status, data, _ = req("GET", "/healthz")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "1.2.3")
+        self.assertEqual(data["version"], "1.2.4")
         self.assertFalse(data["setup_required"])
         status, data, _ = req("GET", "/api/status")
         self.assertEqual(status, 200)
@@ -2616,14 +2616,14 @@ class F_Release110Tests(unittest.TestCase):
         for ch in "sudo reboot now":
             line = tracker.feed_key(ord(ch), True)
         self.assertIsNone(line)
-        self.assertEqual(tracker.feed_key(65293, True),
+        self.assertEqual(tracker.feed_key(65293, True)[0],
                          "sudo reboot now")
         # Backspace + Ctrl-C.
         for ch in "reboox":
             tracker.feed_key(ord(ch), True)
         tracker.feed_key(65288, True)
         tracker.feed_key(ord("t"), True)
-        self.assertEqual(tracker.feed_key(65293, True), "reboot")
+        self.assertEqual(tracker.feed_key(65293, True)[0], "reboot")
         tracker.feed_key(ord("x"), True)
         tracker.feed_key(65507, True)
         tracker.feed_key(ord("c"), True)
@@ -3823,18 +3823,35 @@ class M_Release122Tests(unittest.TestCase):
         self.assertIn("********", row[0])
 
 
-class N_SessionLogMask123Tests(unittest.TestCase):
-    """1.2.3: ssh login passwords must never reach the session log.
-    State-based fail-safe masking (Mo 2026-12-18)."""
+def _sig(echoed=True, pre_bytes=200, pre_ops=5, keys=6):
+    """Simulated guacd output signals for one typed line."""
+    return {"keys": keys,
+            "echo_ops": 24 if echoed else 0,
+            "echo_bytes": 2400 if echoed else 0,
+            "pre_ops": pre_ops, "pre_bytes": pre_bytes,
+            "pre_frames": 1, "post_ops": 0, "post_bytes": 0,
+            "post_draw_ops": 0, "post_frames": 0,
+            "entered_at": 0, "type_seconds": 0.5}
 
-    def _run(self, session_id, lines, established=True):
+
+class N_SessionLogMask123Tests(unittest.TestCase):
+    """1.2.3 security cases, re-expressed with 1.2.4 signals:
+    passwords masked, commands visible."""
+
+    def _run(self, session_id, lines, established=True,
+             auth_mode="manual"):
         ctx = {"username": "operator1", "host": "h", "connection": "box",
                "protocol": "ssh", "session_id": session_id,
-               "log_enabled": True, "prev_line": ""}
-        if established:
-            ctx["mask_next"] = 0
-        for line in lines:
-            app.handle_command_line(ctx, line)
+               "log_enabled": True, "prev_line": "",
+               "phase": "shell" if established else "initial",
+               "auth_answers": 0, "auth_cap": 4,
+               "auth_mode": auth_mode}
+        for item in lines:
+            if isinstance(item, tuple):
+                line, sig = item
+            else:
+                line, sig = item, _sig()
+            app.handle_command_line(ctx, line, sig)
         with app.connect() as c:
             return [r[0] for r in c.execute(
                 "SELECT command FROM session_commands "
@@ -3842,48 +3859,65 @@ class N_SessionLogMask123Tests(unittest.TestCase):
 
     def test_initial_login_password_masked(self):
         rows = self._run("sess-123-initial",
-                         ["FakePass123!", "whoami"], established=False)
+                         [("testuser", _sig()),
+                          ("FakePass123!", _sig(echoed=False)),
+                          ("whoami", _sig())], established=False)
         self.assertNotIn("FakePass123", json.dumps(rows))
-        self.assertEqual(rows[0], "********")
+        self.assertEqual(rows, ["********", "********", "whoami"])
 
     def test_ssh_hostkey_retry_and_2fa_masked(self):
         rows = self._run("sess-123-ssh",
-                         ["ssh user@host", "yes", "WrongPass1",
-                          "FakePass123!", "123456", "whoami"])
+                         [("ssh user@host", _sig()),
+                          ("yes", _sig()),
+                          ("WrongPass1", _sig(echoed=False)),
+                          ("FakePass123!", _sig(echoed=False)),
+                          ("123456", _sig()),
+                          ("whoami", _sig())])
         self.assertEqual(rows[0], "ssh user@host")
         self.assertNotIn("FakePass123", json.dumps(rows))
         self.assertNotIn("WrongPass1", json.dumps(rows))
         self.assertEqual(rows[1:5], ["********"] * 4)
+        self.assertEqual(rows[5], "whoami")
 
     def test_compound_and_sudo_ssh_masked(self):
         for sid, first in (("sess-123-compound", "cd /tmp; ssh user@host"),
                            ("sess-123-sudossh", "sudo ssh user@host"),
                            ("sess-123-port", "ssh -p 2222 user@host"),
                            ("sess-123-scp", "scp file user@host:/tmp/")):
-            rows = self._run(sid, [first, "FakePass123!"])
+            rows = self._run(sid, [(first, _sig()),
+                                   ("FakePass123!", _sig(echoed=False))])
             self.assertNotIn("FakePass123", json.dumps(rows), first)
             self.assertEqual(rows[1], "********", first)
 
     def test_nested_ssh_extends_mask(self):
         rows = self._run("sess-123-nested",
-                         ["ssh a@h1", "FakePass123!", "ssh b@h2",
-                          "FakePass123!", "whoami"])
+                         [("ssh a@h1", _sig()),
+                          ("FakePass123!", _sig(echoed=False)),
+                          ("ssh b@h2", _sig()),
+                          ("FakePass123!", _sig(echoed=False)),
+                          ("whoami", _sig())])
         self.assertNotIn("FakePass123", json.dumps(rows))
-        self.assertEqual(rows[1:], ["********"] * 4)
+        self.assertEqual(rows, ["ssh a@h1", "********", "ssh b@h2",
+                                "********", "whoami"])
 
-    def test_key_auth_first_command_masked_tradeoff(self):
-        # Documented fail-safe tradeoff: cannot distinguish key-auth
-        # first command from a password prompt answer.
-        rows = self._run("sess-123-keyauth", ["ssh user@host", "whoami"])
-        self.assertEqual(rows, ["ssh user@host", "********"])
+    def test_key_auth_first_command_visible(self):
+        # 1.2.4: echoed command after key-auth ssh is visible —
+        # no blanket mask window.
+        rows = self._run("sess-123-keyauth",
+                         [("ssh user@host", _sig()),
+                          ("whoami", _sig())])
+        self.assertEqual(rows, ["ssh user@host", "whoami"])
 
     def test_sudo_su_enable_telnet_masked(self):
         for sid, first in (("sess-123-sudo", "sudo id"),
                            ("sess-123-su", "su -"),
                            ("sess-123-enable", "enable"),
                            ("sess-123-telnet", "telnet host")):
-            rows = self._run(sid, [first, "FakePass123!"])
+            rows = self._run(sid, [(first, _sig()),
+                                   ("FakePass123!", _sig(echoed=False)),
+                                   ("echo hi", _sig())])
             self.assertEqual(rows[1], "********", first)
+            self.assertEqual(rows[2], "echo hi", first)
 
     def test_retro_remask_auth_rows(self):
         with app.connect() as c:
@@ -3901,6 +3935,99 @@ class N_SessionLogMask123Tests(unittest.TestCase):
                 "WHERE session_id='legacy-123' ORDER BY id")]
         self.assertNotIn("LegacyPass9", json.dumps(rows))
         self.assertIn("********", rows)
+        self.assertEqual(rows[-1], "whoami")  # command stays visible
+
+
+class P_SessionLogMask124Tests(unittest.TestCase):
+    """1.2.4 (Mo: 'even commands are now masked?!'): passwords
+    masked AND commands visible, via echo + output-burst phases."""
+
+    def _run(self, session_id, lines, established=False,
+             auth_mode="manual"):
+        return N_SessionLogMask123Tests._run(
+            self, session_id, lines, established=established,
+            auth_mode=auth_mode)
+
+    def test_acceptance_sequence(self):
+        # login (masked), whoami, ssh host, password (masked),
+        # ls -la, sudo id, password (masked), echo hi.
+        rows = self._run("sess-124-accept", [
+            ("testuser", _sig()),
+            ("FakePass123!", _sig(echoed=False)),
+            ("whoami", _sig(pre_bytes=9000, pre_ops=60)),
+            ("ssh testuser@target", _sig()),
+            ("FakePass123!", _sig(echoed=False)),
+            ("ls -la", _sig(pre_bytes=9000, pre_ops=60)),
+            ("sudo id", _sig()),
+            ("FakePass123!", _sig(echoed=False)),
+            ("echo hi", _sig()),
+        ])
+        self.assertEqual(rows, [
+            "********", "********", "whoami",
+            "ssh testuser@target", "********", "ls -la",
+            "sudo id", "********", "echo hi"])
+        self.assertNotIn("FakePass123", json.dumps(rows))
+
+    def test_auto_login_first_command_visible(self):
+        # Vault/key auto-login: first typed line is a command.
+        rows = self._run("sess-124-auto", [
+            ("whoami", _sig(pre_bytes=12000, pre_ops=80)),
+            ("ls -la", _sig())], auth_mode="auto")
+        self.assertEqual(rows, ["whoami", "ls -la"])
+
+    def test_initial_asterisk_echoed_password_masked(self):
+        # guacd echoes the initial-login password as asterisks, so
+        # echo alone cannot distinguish it — even a command-shaped
+        # password must mask until username+password are consumed.
+        rows = self._run("sess-124-asterisk", [
+            ("testuser", _sig(pre_bytes=2606, pre_ops=50)),
+            ("echo hi", _sig(pre_bytes=2077, pre_ops=18)),
+            ("whoami", _sig(pre_bytes=5900, pre_ops=18))])
+        self.assertEqual(rows, ["********", "********", "whoami"])
+
+    def test_password_with_spaces_masked(self):
+        rows = self._run("sess-124-spaces", [
+            ("ssh user@host", _sig()),
+            ("correct horse battery", _sig(echoed=False)),
+            ("ls -la", _sig())], established=True)
+        self.assertEqual(rows[1], "********")
+        self.assertEqual(rows[2], "ls -la")
+        self.assertNotIn("correct horse", json.dumps(rows))
+
+    def test_sudo_cached_no_password(self):
+        rows = self._run("sess-124-sudocache", [
+            ("sudo id", _sig()), ("echo hi", _sig())],
+            established=True)
+        self.assertEqual(rows, ["sudo id", "echo hi"])
+
+    def test_custom_command_shell_ready_visible(self):
+        rows = self._run("sess-124-custom", [
+            ("ssh user@host", _sig()),
+            ("FakePass123!", _sig(echoed=False)),
+            ("deploy", _sig(pre_bytes=15000, pre_ops=90))],
+            established=True)
+        self.assertEqual(rows[2], "deploy")
+
+    def test_tracker_echo_signals(self):
+        ctx = {"username": "op", "host": "h", "connection": "box",
+               "protocol": "ssh", "session_id": "sess-124-trk",
+               "log_enabled": True, "phase": "shell"}
+        trk = app.CommandTracker(ctx)
+        # Echoed command: draw output while typing.
+        for ch in "whoami":
+            trk.feed_key(ord(ch), True)
+            for _ in range(4):
+                trk.feed_output("img", 300)
+        line, sig = trk.feed_key(65293, True)
+        self.assertEqual(line, "whoami")
+        self.assertTrue(app._echoed(sig))
+        # Password: no draw output while typing.
+        for ch in "FakePass123!":
+            trk.feed_key(ord(ch), True)
+            trk.feed_output("cursor", 12)
+            trk.feed_output("sync", 20)
+        line, sig = trk.feed_key(65293, True)
+        self.assertFalse(app._echoed(sig))
 
 
 class O_Inspect123Tests(unittest.TestCase):
