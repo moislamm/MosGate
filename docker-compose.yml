@@ -1,17 +1,19 @@
 version: "2.4"
 
-# MosGate — app published on 8081 (HTTP) / 8444 (HTTPS, self-signed
-# by default). guacd is internal only (no host port): only the
-# MosGate app may call it, on mosgate-net.
-# guacd image: official Apache Guacamole guacd, pinned 1.5.5
-# (matches the vendored guacamole-common-js 1.5.5 client).
+# MosGate — separate Docker stack (app + internal guacd).
+# App published on 8081/8444. guacd is internal only (no host port):
+# only the MosGate app may call it, on mosgate-net.
+# guacd image: official Apache Guacamole guacd, pinned 1.5.5 (matches the
+# vendored guacamole-common-js 1.5.5 client). Building guacd from source
+# (older brief) was not repeated: the official pinned image is the same
+# daemon, and .17 has only 4.8G free disk / 1.9G RAM.
 
 services:
   mosgate-app:
     build:
       context: .
       dockerfile: Dockerfile
-    image: mosgate:1.2.4
+    image: mosgate:1.3.0
     container_name: mosgate-app
     restart: unless-stopped
     mem_limit: 384m

@@ -237,6 +237,12 @@ opacity:0;pointer-events:none;transition:opacity .18s ease}
 margin-right:5px;animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
 .winbar .spacer{flex:1}
+.winbar .perf{font-variant-numeric:tabular-nums;white-space:nowrap}
+.perfoverlay{position:absolute;top:44px;right:10px;z-index:5;background:rgba(2,6,23,.82);
+ color:#e2e8f0;border:1px solid rgba(45,212,191,.45);border-radius:10px;
+ padding:8px 11px;font:12px/1.55 ui-monospace,monospace;pointer-events:none;
+ font-variant-numeric:tabular-nums;white-space:pre}
+.viewport{position:relative}
 .winbar button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:7px;
 padding:3px 8px;font-size:11.5px;font-weight:700}
 .winbar button:hover{border-color:var(--accent);color:var(--accent)}
@@ -739,7 +745,8 @@ function renderInspector(){const el=$('#inspector');if(!el)return;const c=select
   <dt>Protocol</dt><dd>${protoTag(c.protocol)} ${esc(c.port||'')}
    ${c.protocol==='rdp'&&c.options?.security?'· '+esc(String(c.options.security).toUpperCase()):''}</dd>
   ${c.protocol==='rdp'?`<dt>RDP quality</dt><dd>${esc((c.effective_rdp_quality||'efficient')[0].toUpperCase()+(c.effective_rdp_quality||'efficient').slice(1))}
-   <span class="muted small">(${esc(c.rdp_quality_source||'default')}; applies next session)</span></dd>`:''}
+   <span class="muted small">(${esc(c.rdp_quality_source||'default')}; applies next session)</span></dd>
+  <dt>Adaptive</dt><dd>${c.adaptive_quality?'On — resolution scale adapts to lag':'Off'}</dd>`:''}
   <dt>Address</dt><dd class="mono">${esc(c.hostname||'—')}</dd>
   <dt>Username</dt><dd>${esc(c.username||'—')}${c.domain?' @ '+esc(c.domain):''}</dd>
   <dt>Folder</dt><dd>${esc(folder?.name||'Unfiled')}</dd>
@@ -753,7 +760,13 @@ function renderInspector(){const el=$('#inspector');if(!el)return;const c=select
   ${c.notes?`<dt>Notes</dt><dd>${esc(c.notes)}</dd>`:''}
   <dt>Visibility</dt><dd class="small">${c.visible_to_all?'Visible to all users':(c.assignments||[]).length?esc(c.assignments.map(a=>a.label+' ('+a.subject_type+')').join(', ')):'Linked users/profiles only'}</dd>
   <dt>RBAC</dt><dd class="small">Recordings &amp; Telegram Super-Admin-only · profile: ${esc(S.user?.profile_name||S.user?.role||'')}</dd>
-  <dt>Policy</dt><dd class="small">${esc(policyText(c.policy))}</dd></dl>`;
+  <dt>Policy</dt><dd class="small">${esc(policyText(c.policy))}</dd>
+  ${(()=>{const s=[...S.sessions.values()].find(x=>String(x.connectionId)===String(c.id)&&x.state==='connected');
+   if(!s)return '';const h=s.perf.fpsHist;const mx=Math.max(10,...h);
+   const pts=h.map((v,i)=>`${(i/Math.max(1,h.length-1)*120).toFixed(1)},${(28-v/mx*26).toFixed(1)}`).join(' ');
+   return `<dt>Live perf</dt><dd class="small">${s.perf.lastFps} fps · ↓${fmtRate(s.perf.lastInRate)}<br>
+    <svg width="120" height="30" viewBox="0 0 120 30"><polyline fill="none" stroke="#14b8a6" stroke-width="2" points="${pts}"/></svg>
+    <div class="muted">FPS history (browser-measured)</div></dd>`;})()}</dl>`;
  else if(tab==='policy')body=`<dl class="kv">
   <dt>Recording</dt><dd>All non-Super-Admin sessions recorded (no opt-out); Super Admin off by default, opt-in in Settings. Recordings Super-Admin-only, gzip at rest, mouse movement excluded for new sessions. Audit metadata is logged even for unrecorded Super Admin sessions.</dd>
   ${c.protocol==='rdp'?`<dt>RDP quality</dt><dd>${esc(c.effective_rdp_quality||'efficient')} (${esc(c.rdp_quality_source||'default')})</dd>`:''}
@@ -951,14 +964,17 @@ async function connect(c,opts={}){if(!c)return;
    <span class="sessname"><b>${esc(c.name)}</b> · ${esc(c.protocol.toUpperCase())} · ${esc(c.hostname||'')}</span>
    <span class="watchedby" style="display:none;color:#fbbf24;font-weight:800"></span>
    <span class="res muted"></span>
+   <span class="perf muted" title="Browser-measured latency / FPS / bandwidth"></span>
    <span class="clip muted">${esc(policyText(c.policy))}</span>
    <span class="spacer"></span>
    ${c.protocol==='ssh'&&hasPerm('files.transfer')&&!opts.shadowOf?`<button data-act="files" data-id="${key}" title="SFTP file transfer">Files</button>`:''}
    ${opts.shadowOf&&hasPerm('sessions.shadow.control')?`<button data-act="shadow-toggle-control" data-id="${key}">${opts.shadowControl?'Release control':'Take control'}</button>`:''}
+   <button data-act="perf-toggle" data-id="${key}" title="Toggle performance overlay">Perf</button>
    <button data-act="cad" data-id="${key}" title="Send Ctrl+Alt+Del">Ctrl+Alt+Del</button>
    <button data-act="fullscreen" data-id="${key}" title="Fullscreen">⛶</button>
    <button data-act="disconnect-sess" data-id="${key}">Disconnect</button></div>
   <div class="viewport" tabindex="0" aria-label="Session viewport ${esc(c.name)}">
+   <div class="perfoverlay" hidden></div>
    <div class="sessoverlay"><div class="box"><span class="spin"></span> Connecting to ${esc(c.name)}…<br>
    <span class="muted">${willRecord?'Recording is on for this session.':'Not recorded (Super Admin default) — audit metadata is still logged.'}</span></div></div></div>`;
  const host=POPOUT_ID?$('#popoutHost'):$('#sessionPanes');
@@ -978,7 +994,12 @@ async function connect(c,opts={}){if(!c)return;
   viewport:pane.querySelector('.viewport'),state:'connecting',
   recording:willRecord,startedAt:Date.now(),client:null,keyboard:null,
   mouse:null,sessionId:null,lastW:0,lastH:0,lastSendAt:0,
-  lastClipboard:null,
+  lastClipboard:null,quality:c.effective_rdp_quality||'efficient',
+  adaptive:!!c.adaptive_quality,adaptScale:1,badStreak:0,goodStreak:0,
+  perfOn:lsGet('mosgate-perf-overlay',false),
+  perf:{frames:0,bytesIn:0,bytesOut:0,lat:[],rtt:[],fpsHist:[],
+   frameTimes:[],pendingInput:0,lastFps:0,lastInRate:0,lastOutRate:0,
+   prevIn:0,prevOut:0,prevAt:Date.now(),events:[]},
   keyQueue:[],textQueue:[]});
  S.sessions.set(key,sess);
  if(S.split&&S.activeSess&&S.activeSess!==key)S.splitSess=S.activeSess;
@@ -991,10 +1012,13 @@ async function connect(c,opts={}){if(!c)return;
      {control:!!opts.shadowControl,width:w,height:h})
    :await post('/api/sessions',{connection_id:c.id,width:w,height:h});
   sess.sessionId=r.session_id;sess.recording=!!r.recording;
+  if(r.rdp_quality)sess.quality=r.rdp_quality;
+  if(r.adaptive_quality!=null)sess.adaptive=!!r.adaptive_quality;
   const proto=location.protocol==='https:'?'wss:':'ws:';
   const url=`${proto}//${location.host}/ws/session/${encodeURIComponent(r.session_id)}?token=${encodeURIComponent(r.tunnel_token)}`;
   const tunnel=new Guacamole.WebSocketTunnel(url);
   const client=new Guacamole.Client(tunnel);sess.client=client;
+  sess.tunnel=tunnel;instrumentPerf(sess,tunnel);
   const display=client.getDisplay();const dispEl=display.getElement();
   dispEl.classList.add('guac');
   sess.viewport.querySelector('.sessoverlay')?.remove();
@@ -1002,12 +1026,22 @@ async function connect(c,opts={}){if(!c)return;
   const mouse=new Guacamole.Mouse(dispEl);sess.mouse=mouse;
   const sendMouse=state=>{if(sess.state!=='connected')return;
    const scale=display.getScale()||1;
+   sess.perf.bytesOut+=24;
    client.sendMouseState(new Guacamole.Mouse.State(
     state.x/scale,state.y/scale,state.left,state.middle,state.right,state.up,state.down));};
-  mouse.onmousedown=mouse.onmouseup=mouse.onmousemove=sendMouse;
+  /* Mouse-move coalescing: latest state once per animation frame;
+     buttons/wheel go immediately so clicks never feel delayed. */
+  let pendingMouse=null,mouseRaf=0;
+  mouse.onmousedown=mouse.onmouseup=state=>{
+   sess.perf.pendingInput=performance.now();sendMouse(state);};
+  mouse.onmousemove=state=>{pendingMouse=state;
+   if(!mouseRaf)mouseRaf=requestAnimationFrame(()=>{mouseRaf=0;
+    if(pendingMouse){sendMouse(pendingMouse);pendingMouse=null;}});};
   const keyboard=new Guacamole.Keyboard(sess.viewport);sess.keyboard=keyboard;
   /* Input while connecting is queued, never silently dropped. */
-  keyboard.onkeydown=ks=>{if(sess.state==='connected')client.sendKeyEvent(1,ks);
+  keyboard.onkeydown=ks=>{sess.perf.pendingInput=performance.now();
+   sess.perf.bytesOut+=16;
+   if(sess.state==='connected')client.sendKeyEvent(1,ks);
    else if(sess.state==='connecting'&&sess.keyQueue.length<1000)
     sess.keyQueue.push([1,ks]);return false;};
   keyboard.onkeyup=ks=>{if(sess.state==='connected')client.sendKeyEvent(0,ks);
@@ -1083,6 +1117,97 @@ async function connect(c,opts={}){if(!c)return;
  }catch(e){sess.state='error';
   showSessOverlay(sess,'Could not start session',e.message);renderSessionTabs();}
  renderSessionTabs();}
+/* --- Performance overlay + adaptive scale (1.3.0) ---
+   Browser-measured: input-to-paint = key/click -> next sync frame;
+   FPS = sync frames/sec; bandwidth = tunnel instruction bytes;
+   RTT = app ping echoed by MosGate over the same WebSocket
+   (browser<->gateway, labelled as such — not server RTT). */
+const ADAPT_SCALES=[1,0.85,0.7,0.55];
+function adaptiveNextScale(cur,rtt,fps,input,bad,good){
+ let idx=Math.max(0,ADAPT_SCALES.indexOf(Math.round(cur*100)/100));
+ const laggy=(rtt!=null&&rtt>180)||(input!=null&&input>250)||
+  (fps!=null&&fps>0&&fps<8);
+ const head=(rtt==null||rtt<80)&&(input==null||input<120);
+ if(laggy){bad++;good=0;}else if(head){good++;bad=0;}else{bad=0;good=0;}
+ let changed=false;
+ if(bad>=2&&idx<ADAPT_SCALES.length-1){idx++;bad=0;changed=true;}
+ else if(good>=4&&idx>0){idx--;good=0;changed=true;}
+ return {scale:ADAPT_SCALES[idx],bad,good,changed};}
+function perfAvg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;}
+function perfP95(a){if(!a.length)return null;
+ const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,
+  Math.floor(b.length*0.95))];}
+function fmtRate(bps){if(bps>=1048576)return (bps/1048576).toFixed(1)+' MB/s';
+ if(bps>=1024)return Math.round(bps/1024)+' KB/s';return Math.round(bps)+' B/s';}
+function instrumentPerf(sess,tunnel){
+ const orig=tunnel.oninstruction;
+ tunnel.oninstruction=(opcode,args)=>{
+  const n=(opcode||'').length+2+(args||[]).reduce(
+   (t,a)=>t+String(a).length+String(String(a).length).length+1,0);
+  sess.perf.bytesIn+=n;
+  if(opcode==='mosgate-pong'){
+   const sent=+args[0];if(sent)sess.perf.rtt.push(performance.now()-sent);
+   if(sess.perf.rtt.length>60)sess.perf.rtt.shift();return;}
+  if(opcode==='sync'){const now=performance.now();
+   sess.perf.frames++;sess.perf.frameTimes.push(now);
+   while(sess.perf.frameTimes.length&&
+    sess.perf.frameTimes[0]<now-2000)sess.perf.frameTimes.shift();
+   if(sess.perf.pendingInput){const lat=now-sess.perf.pendingInput;
+    if(lat>=0&&lat<5000){sess.perf.lat.push(lat);
+     if(sess.perf.lat.length>120)sess.perf.lat.shift();}
+    sess.perf.pendingInput=0;}}
+  if(orig)orig(opcode,args);};
+ sess.pingT=setInterval(()=>{if(sess.state!=='connected')return;
+  try{tunnel.sendMessage('mosgate-ping',String(performance.now()));
+   sess.perf.bytesOut+=32;}catch(e){}},2000);
+ sess.perfT=setInterval(()=>updatePerf(sess),1000);
+ sess.adaptT=setInterval(()=>evaluateAdaptive(sess),5000);
+ updatePerf(sess);}
+function updatePerf(sess){
+ const p=sess.perf,now=Date.now(),dt=Math.max(0.2,(now-p.prevAt)/1000);
+ p.lastInRate=(p.bytesIn-p.prevIn)/dt;p.lastOutRate=(p.bytesOut-p.prevOut)/dt;
+ p.prevIn=p.bytesIn;p.prevOut=p.bytesOut;p.prevAt=now;
+ const ft=p.frameTimes.filter(t=>t>performance.now()-1000);
+ p.lastFps=ft.length;p.fpsHist.push(p.lastFps);
+ if(p.fpsHist.length>60)p.fpsHist.shift();
+ const lat=p.lat.length?p.lat[p.lat.length-1]:null;
+ const rtt=p.rtt.length?p.rtt[p.rtt.length-1]:null;
+ const bar=sess.pane.querySelector('.perf');
+ if(bar)bar.textContent=sess.state==='connected'
+  ?`${lat!=null?Math.round(lat)+'ms':'—'} · ${p.lastFps}fps · ↓${fmtRate(p.lastInRate)}`:'';
+ const ov=sess.pane.querySelector('.perfoverlay');
+ if(ov){ov.hidden=!sess.perfOn;
+  if(sess.perfOn){const d=sess.client?.getDisplay();
+   ov.textContent=
+`latency  ${lat!=null?Math.round(lat)+' ms':'—'} (avg ${perfAvg(p.lat)!=null?Math.round(perfAvg(p.lat))+' ms':'—'}, p95 ${perfP95(p.lat)!=null?Math.round(perfP95(p.lat))+' ms':'—'})
+RTT gw   ${rtt!=null?Math.round(rtt)+' ms':'—'} (browser↔MosGate)
+fps      ${p.lastFps}  ↓ ${fmtRate(p.lastInRate)}  ↑ ${fmtRate(p.lastOutRate)}
+display  ${d?d.getWidth()+'×'+d.getHeight():'—'}${sess.protocol==='rdp'?' · '+sess.quality:''}${sess.adaptive?' · adaptive '+Math.round(sess.adaptScale*100)+'%':''}
+${sess.recording?'REC on':'Not recorded'} · measured in browser`;}}}
+function evaluateAdaptive(sess){
+ if(!sess.adaptive||sess.state!=='connected')return;
+ const p=sess.perf;
+ const r=adaptiveNextScale(sess.adaptScale,perfAvg(p.rtt.slice(-5)),
+  p.lastFps,perfAvg(p.lat.slice(-10)),sess.badStreak,sess.goodStreak);
+ sess.badStreak=r.bad;sess.goodStreak=r.good;
+ if(r.changed&&r.scale!==sess.adaptScale){sess.adaptScale=r.scale;
+  p.events.push({scale:r.scale,rtt_ms:perfAvg(p.rtt.slice(-5))});
+  toast('Adaptive quality: resolution '+Math.round(r.scale*100)+'%');
+  sess.lastW=0;sess.lastH=0;scheduleResize(sess,50,true);
+  postPerf(sess);}}
+function perfSummary(sess){const p=sess.perf;const d=sess.client?.getDisplay();
+ return {avg_latency_ms:perfAvg(p.lat),p95_latency_ms:perfP95(p.lat),
+  avg_rtt_ms:perfAvg(p.rtt),p95_rtt_ms:perfP95(p.rtt),
+  avg_fps:perfAvg(p.fpsHist),peak_fps:Math.max(0,...p.fpsHist),
+  bytes_in:p.bytesIn,bytes_out:p.bytesOut,frames:p.frames,
+  duration_s:Math.round((Date.now()-sess.startedAt)/1000),
+  width:d?d.getWidth():sess.lastW,height:d?d.getHeight():sess.lastH,
+  preset:sess.protocol==='rdp'?sess.quality:undefined,
+  adaptive:!!sess.adaptive,adaptive_scale:sess.adaptScale,
+  adaptive_events:p.events};}
+function postPerf(sess){if(!sess.sessionId)return;
+ post('/api/sessions/'+encodeURIComponent(sess.sessionId)+'/perf',
+  perfSummary(sess)).catch(()=>{});}
 function showSessOverlay(sess,title,detail){
  sess.viewport.querySelector('.sessoverlay')?.remove();
  const ov=document.createElement('div');ov.className='sessoverlay';
@@ -1115,8 +1240,16 @@ function scheduleAllResizes(delay=300){
    scheduleResize(s,delay,true);}
 function resizeSession(sess,force=false){
  if(!sess.client||sess.state!=='connected')return;
- const w=Math.max(320,Math.floor(sess.viewport.clientWidth));
- const h=Math.max(240,Math.floor(sess.viewport.clientHeight));
+ let w=Math.max(320,Math.floor(sess.viewport.clientWidth));
+ let h=Math.max(240,Math.floor(sess.viewport.clientHeight));
+ /* DPR cap: remote size is CSS pixels, never device pixels, so a
+    retina display does not quadruple gateway work. Turbo also
+    caps the remote desktop at 1920x1080. Adaptive scales further. */
+ if(sess.protocol==='rdp'&&sess.quality==='turbo'&&(w>1920||h>1080)){
+  const k=Math.min(1920/w,1080/h);w=Math.floor(w*k);h=Math.floor(h*k);}
+ if(sess.adaptive&&sess.adaptScale<1){
+  w=Math.max(320,Math.floor(w*sess.adaptScale));
+  h=Math.max(240,Math.floor(h*sess.adaptScale));}
  fitDisplay(sess);
  if(w===sess.lastW&&h===sess.lastH)return;
  const now=Date.now();
@@ -1152,8 +1285,12 @@ function sendText(sess,text,withEnter){
   const ks=ch.codePointAt(0);sess.client.sendKeyEvent(1,ks);sess.client.sendKeyEvent(0,ks);}
  if(withEnter){sess.client.sendKeyEvent(1,65293);sess.client.sendKeyEvent(0,65293);}
  return true;}
-function teardownSession(sess,rerender=true){sess.state='closed';
+function teardownSession(sess,rerender=true){
+ if(sess.state==='connected'||sess.state==='ended')postPerf(sess);
+ sess.state='closed';
  clearTimeout(sess.roT);clearTimeout(sess.settleT);
+ clearInterval(sess.pingT);clearInterval(sess.perfT);
+ clearInterval(sess.adaptT);
  try{sess.ro?.disconnect()}catch(e){}
  try{sess.keyboard?.reset()}catch(e){}
  try{sess.client?.disconnect()}catch(e){}
@@ -1818,7 +1955,8 @@ async function renderSettings(el){
    <input name="health_interval_min" type="number" min="1" value="${esc(s.health_interval_min??5)}">
    <label>Default RDP quality preset</label>
    <select name="rdp_default_quality">
-    ${[['efficient','Efficient — 16-bit, effects off (smallest)'],
+    ${[['turbo','Turbo — fastest: 16-bit, effects/audio off, 1080p cap'],
+       ['efficient','Efficient — 16-bit, effects off (smallest)'],
        ['balanced','Balanced — 24-bit, font smoothing on'],
        ['quality','Quality — 24-bit, all effects on']]
       .map(([v,l])=>`<option value="${v}" ${s.rdp_default_quality===v?'selected':''}>${l}</option>`).join('')}
@@ -2080,7 +2218,8 @@ const REPORT_SECTIONS_UI=[['sessions_protocol','Sessions by protocol'],
  ['health','Host health'],['audit_actions','Audit actions'],
  ['audit_severity','Audit severity'],['logins','Login success / failure'],
  ['top_hosts','Top hosts'],['top_users','Top users'],
- ['folders','Folder distribution'],['sessions_table','Recent sessions table'],
+ ['folders','Folder distribution'],['performance','Session performance'],
+ ['sessions_table','Recent sessions table'],
  ['audit_table','Recent audit table']];
 function defaultReportCfg(){return {title:'MosGate Report',subtitle:'',days:30,
  date_from:'',date_to:'',chart_type:'bar',theme:'teal',page_size:'a4',
@@ -2240,14 +2379,16 @@ const triVal=v=>v===''?null:v==='true';
 function policyFields(p){p=p||{};return `<div class="formgrid">
  <div><label>RDP quality (folder/connection policy)</label><select name="pol_rdp_quality">
   <option value="" ${!p.rdp_quality?'selected':''}>Inherit</option>
-  ${['efficient','balanced','quality'].map(q=>`<option value="${q}" ${p.rdp_quality===q?'selected':''}>${q[0].toUpperCase()+q.slice(1)}</option>`).join('')}
+  ${['turbo','efficient','balanced','quality'].map(q=>`<option value="${q}" ${p.rdp_quality===q?'selected':''}>${q[0].toUpperCase()+q.slice(1)}</option>`).join('')}
  </select></div>
+ <div>${triState('pol_adaptive_quality','Adaptive quality (resolution scale)',p.adaptive_quality)}</div>
  <div>${triState('pol_disable_copy','Disable clipboard copy',p.disable_copy)}</div>
  <div>${triState('pol_disable_paste','Disable clipboard paste',p.disable_paste)}</div>
  <div>${triState('pol_read_only','Read-only session',p.read_only)}</div>
  <div><label>Session limit (minutes, blank = inherit)</label>
  <input name="pol_session_minutes" type="number" min="1" value="${esc(p.session_minutes??'')}"></div></div>`;}
-const readPolicy=d=>({disable_copy:triVal(d.pol_disable_copy),
+const readPolicy=d=>({adaptive_quality:triVal(d.pol_adaptive_quality),
+ disable_copy:triVal(d.pol_disable_copy),
  disable_paste:triVal(d.pol_disable_paste),read_only:triVal(d.pol_read_only),
  rdp_quality:d.pol_rdp_quality||null,
  session_minutes:d.pol_session_minutes?+d.pol_session_minutes:null});
@@ -2313,11 +2454,14 @@ function connectionEditor(c,presetFolder){const isNew=!c;c=c||{protocol:'rdp',op
    <div><label class="check" style="margin-top:32px"><input type="checkbox" name="ignore_cert" ${o.ignore_cert?'checked':''}> Ignore certificate errors</label></div>
    <div><label>RDP quality preset</label><select name="rdp_quality">
     <option value="" ${!o.rdp_quality?'selected':''}>Inherit (folder / Settings default: Efficient)</option>
-    ${[['efficient','Efficient — 16-bit, effects off (smallest)'],
+    ${[['turbo','Turbo — fastest: 16-bit, effects/audio off, 1080p cap'],
+       ['efficient','Efficient — 16-bit, effects off (smallest)'],
        ['balanced','Balanced — 24-bit, font smoothing on'],
        ['quality','Quality — 24-bit, all effects on']]
       .map(([v,l])=>`<option value="${v}" ${o.rdp_quality===v?'selected':''}>${l}</option>`).join('')}
-   </select><div class="muted small">Applies to the next session. Existing RDP connections inherit Efficient unless changed.</div></div>
+   </select><div class="muted small">Applies to the next session. Turbo is fastest. Existing RDP connections inherit Efficient unless changed.</div>
+   <label class="check"><input type="checkbox" name="adaptive_quality" ${o.adaptive_quality?'checked':''}>
+    Adaptive quality — step remote resolution down when laggy, back up with headroom</label></div>
   </div></div>
   <div class="ssh-only"><div class="formgrid">
    <div><label>SSH font size</label><input name="font_size" type="number" min="8" max="32" value="${esc(o.font_size||'')}"></div>
@@ -2350,7 +2494,7 @@ function connectionEditor(c,presetFolder){const isNew=!c;c=c||{protocol:'rdp',op
    tags:d.tags.split(',').map(t=>t.trim()).filter(Boolean),
    favourite:!!d.favourite,notes:d.notes,
    options:{security:d.security||'any',ignore_cert:!!d.ignore_cert,
-    rdp_quality:d.rdp_quality||null,
+    rdp_quality:d.rdp_quality||null,adaptive_quality:!!d.adaptive_quality,
     font_size:d.font_size?+d.font_size:null,color_scheme:d.color_scheme||'',
     host_key:d.host_key?.trim()||'',mac:d.mac.trim()},
    policy:readPolicy(d)};
@@ -2664,6 +2808,9 @@ document.addEventListener('click',async e=>{
    if(s?.client&&s.state==='connected'){for(const ks of [65507,65513,65535])
     s.client.sendKeyEvent(1,ks);
     for(const ks of [65535,65513,65507])s.client.sendKeyEvent(0,ks);}break;}
+  case 'perf-toggle':{const s=S.sessions.get(id);
+   if(s){s.perfOn=!s.perfOn;lsSet('mosgate-perf-overlay',s.perfOn);
+    updatePerf(s);}break;}
   case 'fullscreen':{const s=S.sessions.get(id);
    if(s)s.pane.requestFullscreen?.().catch(()=>toast('Fullscreen was blocked by the browser.','warn'));break;}
   case 'broadcast':broadcastModal();break;

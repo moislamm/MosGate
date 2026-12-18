@@ -61,7 +61,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "1.2.4"
+VERSION = "1.3.0"
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("MOSGATE_DATA", "/data"))
 DB_PATH = DATA_DIR / "mosgate.db"
@@ -139,7 +139,7 @@ ROLES = {
 HELP = {
     "Overview": "Connection tree with health dots, active sessions, gateway health and recording disk usage at a glance. Sessions run in the browser through the MosGate gateway — nothing is installed on target hosts, but targets must be reachable from the gateway host.",
     "Connections": "With the create-own permissions (Operator and Admin by default) you can add your own folders, hosts and vault credentials without an administrator: they are private to you (Super Admins can see everything for oversight), and only you can edit, move, duplicate or delete them. Sharing an item with other users, or ticking Visible to all, needs the assignments permission. Folders inherit credentials and policy (clipboard copy/paste, read-only, session minutes) down to child folders and connections; a connection's own credential/policy wins over its folder's. Use the header search and the tree (Recent, Favourites, Folders, Tags). Import and Export live under Manage -> Data -> Import / Export and are per user: export contains only your own or visible-to-you connections (Super Admins may export all), never credentials; import creates private items for the importer. Wake-on-LAN needs a MAC address in the connection options.",
-    "Sessions & recording": "RDP, SSH and VNC sessions open in tabs, split view or a pop-out window. Recording policy: every non-Super-Admin session is recorded with no opt-out; Super Admin sessions are NOT recorded by default, but a Super Admin can opt in under Settings (Record my (Super Admin) sessions). Recordings are available only to Super Admins. Audit metadata (who connected where and when) is still logged for Super Admin sessions even when they are not recorded. Recordings are kept for the configured retention period under a hard size cap, oldest deleted first. A warning appears when recording disk usage reaches 80% of the cap. Finished recordings are gzip-compressed at rest to save disk; Play and Download decompress transparently, and the Recordings list shows stored vs original size. Mouse movement is excluded from new recordings by default (Settings can change this), so playback does not show cursor movement; existing recordings are unchanged. Recordings can be played back in the browser from the Recordings view (Play button), or downloaded as raw .guac files — .guac is the Guacamole recording format, not an MP4 video, so use Play to watch here. RDP connections have Efficient (default), Balanced and Quality presets — Efficient uses 16-bit colour and turns desktop effects off to shrink sessions and recordings; changing a preset affects the next session only. Sessions are limited per user and by a maximum session length.",
+    "Sessions & recording": "RDP, SSH and VNC sessions open in tabs, split view or a pop-out window. Recording policy: every non-Super-Admin session is recorded with no opt-out; Super Admin sessions are NOT recorded by default, but a Super Admin can opt in under Settings (Record my (Super Admin) sessions). Recordings are available only to Super Admins. Audit metadata (who connected where and when) is still logged for Super Admin sessions even when they are not recorded. Recordings are kept for the configured retention period under a hard size cap, oldest deleted first. A warning appears when recording disk usage reaches 80% of the cap. Finished recordings are gzip-compressed at rest to save disk; Play and Download decompress transparently, and the Recordings list shows stored vs original size. Mouse movement is excluded from new recordings by default (Settings can change this), so playback does not show cursor movement; existing recordings are unchanged. Recordings can be played back in the browser from the Recordings view (Play button), or downloaded as raw .guac files — .guac is the Guacamole recording format, not an MP4 video, so use Play to watch here. RDP connections have Turbo, Efficient (default), Balanced and Quality presets — Efficient uses 16-bit colour and turns desktop effects off to shrink sessions and recordings; changing a preset affects the next session only. Sessions are limited per user and by a maximum session length.",
     "Session tabs": "Click a connection in the tree, Recent/Favourites or the list to open it in a session tab in the main page (mRemote-style). Clicking a connection that already has a tab focuses that tab instead of opening a duplicate; use the tab menu (▾ or right-click) -> Duplicate session for a second tab to the same host. Alt+click or the \u24d8 button inspects a connection without connecting; the Inspector follows the opened/focused tab. Tabs show protocol, state (connecting/connected/ended/failed) and REC / Not recorded, stay visible while you use Manage views (sessions keep running), and scroll sideways when there are many. The tab menu also has Pop-out, Split with this tab, Inspect, Reconnect (ended/failed tabs reconnect in the same tab) and Disconnect & close; closing an active tab asks first, the Disconnect button in the session bar does not. Shortcuts: Alt+] / Alt+[ next/previous tab, Alt+1..9 jump to a tab, Alt+W close the active tab (Ctrl+Tab/Ctrl+W belong to the browser itself).",
     "Vault": "Operators can add and rotate their own credentials (vault.create.own); they stay private unless an administrator links them or ticks Visible to all. Credentials are write-only: once saved, a secret is encrypted at rest, injected into the session server-side at connect time, and never shown in the browser, URLs, logs or audit. Leaving the secret blank when editing keeps the existing one. A credential in use by a connection or folder cannot be deleted unless forced.",
     "Users, profiles & assignments": "RBAC profiles are customisable data (Manage -> RBAC profiles): create, clone, edit and delete profiles with granular permission checkboxes; changes apply immediately. Built-ins: Super Admin (locked, all permissions, break-glass — at least one active Super Admin always), Admin, Operator, Auditor, Read-only. Recordings, Telegram and log streaming are Super-Admin-only and can never be granted to another profile. Folders, hosts and vault credentials are visible to non-Super-Admins ONLY when linked to that user or their profile (folder links are inherited), when they created the item, or when explicitly ticked Visible to all users in the editor. There is no implicit everyone access: an item with no links is Super-Admin-only until linked. Folders appear only when linked or needed as the path to a visible host. Recent and Favourites are per-user and only ever show hosts still visible to you. Self-service: connections.create.own / folders.create.own / vault.create.own (Operator + Admin by default, revocable per profile; Auditor/Read-only do not get them) let a user create and manage their own private folders, hosts and credentials — up to 500 of each — without relying on an administrator. They cannot edit, move or delete other users\u2019 items (even ones linked to them or visible to all: connect/inspect only), cannot place items inside shared folders to publish them, and cannot link items to others or tick Visible to all without assignments.manage. Super Admins see everyone\u2019s items for oversight. Unlinked hosts are hidden everywhere — tree, list, search, connect, health, bulk, export, reports and audit. Any user can enrol TOTP two-factor; once enrolled, login requires a code.",
@@ -150,6 +150,7 @@ HELP = {
     "Import": "Manage -> Data -> Import / Export (per user): mRemoteNG XML (confCons.xml), CSV (download the template; MosGate Export CSV also imports) and .rdp files (one or many). Preview first: each item shows new / duplicate / unsupported / invalid with a reason; RDP, SSH, VNC and Telnet import — HTTP and other mRemoteNG protocols are reported unsupported. Choose a destination folder and duplicate handling (skip by default, import anyway, or update your own existing hosts). Imports are private to you unless an administrator with the assignments permission shares them. mRemoteNG passwords are encrypted with its master password and are NOT imported — hosts arrive without passwords; optionally create vault entries from usernames only. If a CSV has a password column you may tick to import those passwords into the encrypted vault; they are never shown or logged. Max 2 MB / 1000 items per import.",
     "Shadowing, files, macros": "Live sessions (Manage -> Sessions & recordings) needs sessions.shadow (Super Admin by default, grantable per profile): watch a live session read-only in a tab, or take control with sessions.shadow.control. The watched user always sees a Watched-by banner — no covert shadowing — and start/stop/control are audited. Shadowing does not give recording access. Files button on an SSH session (files.transfer, Operator+ by default) opens SFTP browse/upload/download/mkdir/rename/delete (25 MB cap, audited); RDP drive redirection and VNC/Telnet file transfer are not available. Macros (macros.manage.own, Operator+ for your own) run a command set over SSH on selected hosts now, or on a schedule with macros.schedule (Admin+ by default; daily/weekly/interval, Europe/London default). Destructive-looking commands and plaintext secrets warn and need confirmation.",
     "Session log, MP4, anomalies (Super Admin only)": "Session log (Manage -> Sessions & recordings) lists completed SSH/Telnet command lines with timestamps \u2014 Super-Admin-only and ungrantable, like recordings. It follows recording policy: non-Super-Admin sessions always logged, Super Admin only when opted in. Passwords are never stored: login and ssh/scp/sftp/sudo/su/login/enable prompt answers (including retries and 2FA) are stored only as ******** (fixed asterisks, never plaintext or length), as are inline secrets. Masking uses terminal echo and output-burst signals from the gateway stream, so real commands stay visible — including the first command after vault/key auto-login. A command typed into a no-echo prompt may still mask rather than risk a password leaking. MP4 export of recordings (Recordings -> MP4) is Super-Admin-only and ungrantable: queued conversion with progress + cancel, download when done; long recordings take a while. Anomaly alerts (Manage -> Monitoring) are Super-Admin-only and ungrantable: failed-login bursts, first-time host, mass sessions, off-hours/unusual login time (baseline from your own login hours; silent until 5 prior logins), dormant user, large transfers, recording spike and privilege changes \u2014 toggleable thresholds, acknowledge/dismiss, Telegram/syslog feed, header count for Super Admins only.",
+    "RDP performance": "Presets (connection/folder/Settings): Turbo (most aggressive: 16-bit colour, all effects off, caches on, audio/printing/drive off, remote resolution capped at 1920x1080), Efficient (default, 16-bit, effects off), Balanced (24-bit, font smoothing), Quality (24-bit, all effects, lossless). Changing a preset affects the next session only. Perf button in the session bar toggles a live overlay: browser-measured input-to-paint latency, FPS, bandwidth, resolution/preset/recording state, and RTT to the MosGate gateway (app ping). High RTT points at the browser-to-MosGate network; low RTT with low FPS/high latency points at the gateway host, the Windows host, or rendering. Adaptive quality (per connection, off by default) steps the remote resolution scale down when laggy and back up with headroom, with hysteresis; preset parameters are fixed when guacd connects, so live preset switching would need a reconnect and is not faked. Honest limits: guacd 1.5.5 has no RDP Graphics Pipeline/GFX, H.264 or UDP transport (GFX arrived in Guacamole 1.6.0; H.264 offering is a later proposal), and glyph caching is disabled by FreeRDP regardless of settings — so MosGate cannot match Citrix HDX (UDP + H.264/H.265 + client rendering). It squeezes the existing path instead. Windows-host tuning (your host, not applied by MosGate): enable the RDP Graphics Pipeline/RemoteFX via Group Policy (Computer Configuration -> Administrative Templates -> Windows Components -> Remote Desktop Services -> Remote Desktop Session Host -> Remote Session Environment: 'Use the hardware default graphics adapter', 'Prioritize H.264/AVC 444 graphics mode' where supported, 'Configure compression for RemoteFX data' = optimized for performance), allow UDP 3389 in Windows Firewall for native clients, cap frame rate via 'Limit the maximum color depth' 16-bit for VDI pools, disable visual effects/wallpaper via policy, and keep the host wired. Test steps: same host, same window size, note overlay RTT/latency/FPS on Efficient, reconnect on Turbo, compare; then enable Adaptive and watch the scale indicator.",
     "Limits": "Browser limits apply: smartcard/USB redirection is not available; RDP drive redirection is off (use SFTP on SSH). Approvals, Screen Wall and HTTPS consoles are Stage 2. LDAP/Entra sign-in is a later stage — local accounts plus TOTP for now.",
 }
 
@@ -577,7 +578,8 @@ CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,
   timezone TEXT NOT NULL DEFAULT 'UTC',
   tunnel_token_hash TEXT NOT NULL DEFAULT '',
   tunnel_expires_at INTEGER NOT NULL DEFAULT 0,
-  created_epoch INTEGER NOT NULL DEFAULT 0);
+  created_epoch INTEGER NOT NULL DEFAULT 0,
+  perf_json TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,
   ts TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '',
   action TEXT NOT NULL DEFAULT '', obj TEXT NOT NULL DEFAULT '',
@@ -716,7 +718,7 @@ DEFAULT_SETTINGS = {"sessionlog_retention_days": "30",
                     "rdp_default_quality": "efficient",
                     "session_max_minutes": "120",
                     "health_interval_min": "5"}
-RDP_QUALITY_PRESETS = ("efficient", "balanced", "quality")
+RDP_QUALITY_PRESETS = ("turbo", "efficient", "balanced", "quality")
 
 class DBConnection(sqlite3.Connection):
     def __exit__(self, *args):
@@ -767,6 +769,9 @@ def init_db():
             # Pre-1.0.2 sessions were all recorded.
             c.execute("ALTER TABLE sessions ADD COLUMN recording_enabled "
                       "INTEGER NOT NULL DEFAULT 1")
+        if "perf_json" not in cols:
+            c.execute("ALTER TABLE sessions ADD COLUMN perf_json "
+                      "TEXT NOT NULL DEFAULT ''")
         for _col, _ddl in (("shadow_of", "TEXT NOT NULL DEFAULT ''"),
                            ("shadow_control",
                             "INTEGER NOT NULL DEFAULT 0")):
@@ -868,7 +873,8 @@ def _json_list(text):
 
 # ------------------------------------------------------------- policy/folders
 POLICY_DEFAULTS = {"clipboard_copy": True, "clipboard_paste": True,
-                   "read_only": False, "session_minutes": None}
+                   "read_only": False, "session_minutes": None,
+                   "adaptive_quality": False}
 _POLICY_ALIASES = {"disable_copy": ("clipboard_copy", True),
                    "disable_paste": ("clipboard_paste", True),
                    "readonly": ("read_only", False),
@@ -895,9 +901,11 @@ def validate_policy(value, label="policy"):
         elif key == "rdp_quality":
             quality = _str(val, "rdp_quality", 16).lower()
             if quality not in RDP_QUALITY_PRESETS:
-                raise ApiError(400, "rdp_quality must be efficient, "
+                raise ApiError(400, "rdp_quality must be turbo, efficient, "
                                     "balanced or quality")
             out[key] = quality
+        elif key == "adaptive_quality":
+            out[key] = _bool(val, key)
         else:
             raise ApiError(400, f"unknown policy key: {key}")
     return {k: v for k, v in out.items() if v is not None}
@@ -964,6 +972,18 @@ def effective_connection(c, conn):
             quality = "efficient"
         quality_source = "default"
     policy["rdp_quality"] = quality
+    # Adaptive quality (1.3.0): connection option wins, else policy
+    # (folder -> connection), default off. Resolution-scale only:
+    # guacd preset params are fixed at connect, so live preset
+    # switching would need a reconnect and is not faked.
+    if "adaptive_quality" in options:
+        adaptive = bool(options.get("adaptive_quality"))
+        adaptive_source = "connection"
+    elif policy.get("adaptive_quality"):
+        adaptive, adaptive_source = True, "policy"
+    else:
+        adaptive, adaptive_source = False, "default"
+    policy["adaptive_quality"] = adaptive
     if conn.get("credential_id"):
         credential_id, source = conn["credential_id"], "connection"
     elif folder_cred:
@@ -972,7 +992,9 @@ def effective_connection(c, conn):
         credential_id, source = None, "none"
     return {"credential_id": credential_id, "credential_source": source,
             "policy": policy, "rdp_quality": quality,
-            "rdp_quality_source": quality_source}
+            "rdp_quality_source": quality_source,
+            "adaptive_quality": adaptive,
+            "adaptive_quality_source": adaptive_source}
 
 def connection_is_critical(conn):
     conn = dict(conn)
@@ -1508,6 +1530,9 @@ def public_connection(c, row, user=None):
             "effective_rdp_quality": eff.get("rdp_quality", "efficient"),
             "rdp_quality_source": eff.get("rdp_quality_source",
                                            "default"),
+            "adaptive_quality": bool(eff.get("adaptive_quality")),
+            "adaptive_quality_source":
+                eff.get("adaptive_quality_source", "default"),
             "tags": tags, "tags_csv": ",".join(tags),
             "favourite": favourite,
             "visible_to_all": bool(row.get("visible_to_all")),
@@ -1567,7 +1592,8 @@ def public_session(row, include_recording=True):
             "recording_deleted": bool(row.get("recording_deleted")),
             "recording_enabled": bool(row.get("recording_enabled", 1)),
             "client_ip": row.get("client_ip", ""),
-            "detail": row.get("detail", "")}
+            "detail": row.get("detail", ""),
+            "perf": _json_obj(row.get("perf_json")) or None}
     if not include_recording:
         # Recordings are Super-Admin-only: other roles get session
         # metadata but no recording name/sizes/state.
@@ -3761,6 +3787,36 @@ def _bool_param(value):
 # force-lossless disables lossy graphical compression. Bitmap/offscreen
 # caching stays enabled in every preset (caching saves bandwidth).
 RDP_QUALITY_PARAMS = {
+    # Turbo (1.3.0): most aggressive sane guacd 1.5.5 settings.
+    # 16-bit (8-bit is unusable for modern desktops), every effect
+    # off, all caches ON (bitmap/offscreen; glyph caching is
+    # universally disabled by FreeRDP regardless of the flag),
+    # lossy compression allowed, audio/printing/drive off in
+    # build_connection_params. guacd 1.5.5 has NO Graphics
+    # Pipeline/GFX, H.264 or UDP parameter (GFX arrived in 1.6.0;
+    # H.264 offering is still a post-1.6 proposal) — nothing here
+    # pretends otherwise. disable-gfx is included so a future
+    # guacd that asks for it keeps the legacy path recordings
+    # need; 1.5.5 simply never asks, so it is never sent.
+    "turbo": {
+        "color-depth": "16",
+        "enable-wallpaper": "false", "enable-theming": "false",
+        "enable-font-smoothing": "false",
+        "enable-full-window-drag": "false",
+        "enable-desktop-composition": "false",
+        "enable-menu-animations": "false",
+        "resize-method": "display-update",
+        "force-lossless": "false",
+        "disable-bitmap-caching": "false",
+        "disable-offscreen-caching": "false",
+        "disable-glyph-caching": "false",
+        "disable-gfx": "true",
+        "disable-audio": "true",
+        "enable-audio-input": "false",
+        "enable-printing": "false",
+        "enable-drive": "false",
+        "enable-touch": "false",
+    },
     "efficient": {
         "color-depth": "16",
         "enable-wallpaper": "false", "enable-theming": "false",
@@ -4135,6 +4191,15 @@ def tunnel_pipe(client_sock, guacd_sock, guac_parser, queued,
                             # Internal data (client ping): echo so the
                             # client's 15s receive timeout stays fed.
                             to_browser(raw)
+                        elif i_opcode == "mosgate-ping":
+                            # App RTT ping (1.3.0): echo as pong with
+                            # the client's timestamp; never to guacd.
+                            # (Internal-opcode pings are filtered by
+                            # guacamole-common-js before oninstruction,
+                            # so a custom opcode is required.)
+                            to_browser(guac_instruction(
+                                "mosgate-pong",
+                                _args[0] if _args else ""))
                         elif i_opcode == "disconnect":
                             guacd_sock.sendall(raw.encode("utf-8"))
                             # Not a WS close frame: handler still owes
@@ -4152,7 +4217,7 @@ def tunnel_pipe(client_sock, guacd_sock, guac_parser, queued,
 _OPTION_KEYS = {"security", "ignore_cert", "font_size", "font_name",
                 "color_scheme", "host_key", "mac", "critical",
                 "disable_audio", "enable_wallpaper", "policy",
-                "rdp_quality"}
+                "rdp_quality", "adaptive_quality"}
 
 def validate_options(value):
     if value is None:
@@ -4171,7 +4236,7 @@ def validate_options(value):
             raise ApiError(400, "security must be nla, any, tls or rdp")
         out["security"] = security
     for key in ("ignore_cert", "critical", "disable_audio",
-                "enable_wallpaper"):
+                "enable_wallpaper", "adaptive_quality"):
         if key in value:
             out[key] = _bool(value[key], key)
     if "font_size" in value:
@@ -4193,7 +4258,7 @@ def validate_options(value):
     if "rdp_quality" in value:
         quality = _str(value["rdp_quality"], "rdp_quality", 16).lower()
         if quality not in RDP_QUALITY_PRESETS:
-            raise ApiError(400, "rdp_quality must be efficient, "
+            raise ApiError(400, "rdp_quality must be turbo, efficient, "
                                 "balanced or quality")
         out["rdp_quality"] = quality
     if "policy" in value:
@@ -4247,6 +4312,85 @@ def clear_login_failures(username, ip):
         _login_fails.pop((username.lower(), ip), None)
 
 
+# --------------------------------------- performance (1.3.0)
+ADAPTIVE_SCALES = (1.0, 0.85, 0.7, 0.55)
+
+def adaptive_next_scale(current, rtt_ms, fps, input_ms,
+                        bad_streak=0, good_streak=0):
+    """Resolution-scale adaptation with hysteresis.
+
+    Returns (scale, bad_streak, good_streak, changed). Laggy =
+    RTT>180ms or input-to-paint>250ms or FPS<8 while frames flow;
+    headroom = RTT<80 and input<120. Two consecutive laggy
+    evaluations step down, four good ones step up — no flapping.
+    Preset params are fixed at guacd connect, so only the remote
+    resolution scale adapts live; that is labelled in the UI."""
+    try:
+        idx = ADAPTIVE_SCALES.index(round(float(current), 2))
+    except (ValueError, TypeError):
+        idx = 0
+    laggy = (rtt_ms is not None and rtt_ms > 180) or \
+        (input_ms is not None and input_ms > 250) or \
+        (fps is not None and 0 < fps < 8)
+    good = (rtt_ms is None or rtt_ms < 80) and \
+        (input_ms is None or input_ms < 120)
+    if laggy:
+        bad_streak, good_streak = bad_streak + 1, 0
+    elif good:
+        good_streak, bad_streak = good_streak + 1, 0
+    else:
+        bad_streak = good_streak = 0
+    changed = False
+    if bad_streak >= 2 and idx < len(ADAPTIVE_SCALES) - 1:
+        idx += 1; bad_streak = 0; changed = True
+    elif good_streak >= 4 and idx > 0:
+        idx -= 1; good_streak = 0; changed = True
+    return ADAPTIVE_SCALES[idx], bad_streak, good_streak, changed
+
+def _perf_number(value, lo, hi):
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(max(lo, min(hi, v)), 1) if v == v else None
+
+def sanitise_perf(body):
+    """Browser-measured session performance summary, clamped.
+    Only numbers/known labels survive — never free text/secrets."""
+    body = body if isinstance(body, dict) else {}
+    out = {}
+    for key, hi in (("avg_latency_ms", 60000), ("p95_latency_ms", 60000),
+                    ("avg_rtt_ms", 60000), ("p95_rtt_ms", 60000),
+                    ("avg_fps", 240), ("peak_fps", 240),
+                    ("bytes_in", 10 ** 12), ("bytes_out", 10 ** 12),
+                    ("duration_s", 86400), ("frames", 10 ** 9),
+                    ("width", 7680), ("height", 4320)):
+        v = _perf_number(body.get(key), 0, hi)
+        if v is not None:
+            out[key] = int(v) if key in ("bytes_in", "bytes_out",
+                                         "frames", "width",
+                                         "height") else v
+    if body.get("preset") in RDP_QUALITY_PRESETS:
+        out["preset"] = body["preset"]
+    scale = _perf_number(body.get("adaptive_scale"), 0.4, 1.0)
+    if scale is not None:
+        out["adaptive_scale"] = scale
+    out["adaptive"] = bool(body.get("adaptive"))
+    events = body.get("adaptive_events")
+    if isinstance(events, list):
+        clean = []
+        for e in events[-20:]:
+            if isinstance(e, dict):
+                sc = _perf_number(e.get("scale"), 0.4, 1.0)
+                if sc is not None:
+                    clean.append({"scale": sc,
+                                  "rtt_ms": _perf_number(
+                                      e.get("rtt_ms"), 0, 60000)})
+        if clean:
+            out["adaptive_events"] = clean
+    out["measured"] = "browser"
+    return out
+
 # ---------------------------------------------------- reports (1.1.0)
 # MosVM-style enterprise reports: one scoped dataset drives the HTML
 # preview (inline SVG charts) and the PDF (same series, same colours,
@@ -4257,7 +4401,8 @@ def clear_login_failures(username, ip):
 REPORT_SECTIONS = ("sessions_protocol", "sessions_user", "sessions_host",
                    "sessions_time", "recordings", "health",
                    "audit_actions", "audit_severity", "logins",
-                   "top_hosts", "top_users", "folders", "sessions_table",
+                   "top_hosts", "top_users", "folders", "performance",
+                   "sessions_table",
                    "audit_table")
 REPORT_COLOURS = ["#0f766e", "#2563eb", "#9333ea", "#d97706", "#dc2626",
                   "#0891b2", "#65a30d", "#db2777", "#4f46e5", "#0d9488"]
@@ -4408,6 +4553,31 @@ def report_data(c, user, cfg):
     if super_admin:
         kpis.append({"label": "Recording stored",
                      "value": f"{rec_stored / 1048576:.1f} MB"})
+    perf_rows = []
+    for x in sessions:
+        perf = _json_obj(x.get("perf_json"))
+        if perf:
+            perf_rows.append((x, perf))
+    def _avg(vals):
+        vals = [v for v in vals if isinstance(v, (int, float))]
+        return round(sum(vals) / len(vals), 1) if vals else 0
+    perf_summary = {
+        "sessions_measured": len(perf_rows),
+        "avg_latency_ms": _avg([p.get("avg_latency_ms")
+                                for _x, p in perf_rows]),
+        "p95_latency_ms": _avg([p.get("p95_latency_ms")
+                                for _x, p in perf_rows]),
+        "avg_rtt_ms": _avg([p.get("avg_rtt_ms") for _x, p in perf_rows]),
+        "avg_fps": _avg([p.get("avg_fps") for _x, p in perf_rows]),
+        "bytes_in": sum(int(p.get("bytes_in") or 0)
+                        for _x, p in perf_rows),
+        "bytes_out": sum(int(p.get("bytes_out") or 0)
+                         for _x, p in perf_rows)}
+    if perf_rows:
+        kpis.append({"label": "Avg input latency ms",
+                     "value": perf_summary["avg_latency_ms"]})
+        kpis.append({"label": "Avg FPS",
+                     "value": perf_summary["avg_fps"]})
     series = {
         "sessions_protocol": counter(sessions, "protocol"),
         "sessions_user": counter(sessions, "username"),
@@ -4429,11 +4599,20 @@ def report_data(c, user, cfg):
         "top_users": counter(sessions, "username", 10),
         "folders": [{"label": k, "value": v} for k, v in
                     sorted(folder_counts.items(), key=lambda x: -x[1])],
+        "performance": [
+            {"label": "Avg latency ms",
+             "value": perf_summary["avg_latency_ms"]},
+            {"label": "p95 latency ms",
+             "value": perf_summary["p95_latency_ms"]},
+            {"label": "Avg RTT ms",
+             "value": perf_summary["avg_rtt_ms"]},
+            {"label": "Avg FPS", "value": perf_summary["avg_fps"]}],
     }
     return {"config": cfg, "generated_at": now_iso(),
             "generated_by": user["username"],
             "super_admin": super_admin, "kpis": kpis, "series": series,
             "sessions": sessions[:200], "audit": audit_rows[:200],
+            "performance": perf_summary,
             "hosts": [dict(r) for r in vis],
             "recording": ({"original_bytes": rec_original,
                            "stored_bytes": rec_stored,
@@ -4454,6 +4633,7 @@ SECTION_TITLES = {
     "logins": "Login success / failure",
     "top_hosts": "Top hosts", "top_users": "Top users",
     "folders": "Folder distribution",
+    "performance": "Session performance (browser-measured)",
     "sessions_table": "Recent sessions", "audit_table": "Recent audit",
 }
 
@@ -6473,7 +6653,7 @@ class Handler(BaseHTTPRequestHandler):
             quality = _str(body["rdp_default_quality"],
                            "rdp_default_quality", 16).lower()
             if quality not in RDP_QUALITY_PRESETS:
-                raise ApiError(400, "rdp_default_quality must be "
+                raise ApiError(400, "rdp_default_quality must be turbo, "
                                     "efficient, balanced or quality")
             updates["rdp_default_quality"] = quality
         if not updates:
@@ -7661,6 +7841,8 @@ class Handler(BaseHTTPRequestHandler):
             "connect_data": f"token={urllib.parse.quote(token)}",
             "protocol": row["protocol"], "connection_id": connection_id,
             "connection_name": row["name"], "recording": recording,
+            "rdp_quality": eff.get("rdp_quality", "efficient"),
+            "adaptive_quality": bool(eff.get("adaptive_quality")),
             "expires_in_s": TUNNEL_TOKEN_TTL_S})
 
     def api_sessions_list(self, params):
@@ -7698,6 +7880,31 @@ class Handler(BaseHTTPRequestHandler):
                  for r in rows]
         self.send_json(200, {"ok": True, "total": total, "page": page,
                              "per": per, "sessions": items, "items": items})
+
+    def api_session_perf(self, session_id):
+        """Store browser-measured perf for own session (1.3.0).
+        Super Admin sees all via sessions list/reports; users own."""
+        body = self.body()
+        perf = sanitise_perf(body)
+        with connect() as c:
+            user = self.require_user(c)
+            row = c.execute("SELECT * FROM sessions WHERE id=?",
+                            (session_id,)).fetchone()
+            if not row or (row["user_id"] != user["id"]
+                           and not is_super_admin(user)):
+                raise ApiError(404, "session not found")
+            c.execute("UPDATE sessions SET perf_json=? WHERE id=?",
+                      (json.dumps(perf), session_id))
+            for e in perf.get("adaptive_events", []):
+                audit(c, user["username"], "session.adaptive",
+                      row["connection_name"],
+                      f"resolution scale {e['scale']}"
+                      + (f" at RTT {e['rtt_ms']} ms"
+                         if e.get("rtt_ms") is not None else ""),
+                      self.client_ip(), protocol=row["protocol"],
+                      host=row["hostname"])
+            c.commit()
+        self.send_json(200, {"ok": True, "perf": perf})
 
     def api_sessions_end(self, session_id):
         body = self.body()
@@ -7988,6 +8195,7 @@ class Handler(BaseHTTPRequestHandler):
                                   ("ts", "username", "action", "obj",
                                    "detail", "severity")}
                                  for x in data["audit"][:60]],
+                             "performance": data.get("performance"),
                              "generated_at": data["generated_at"],
                              "super_admin": data["super_admin"]})
 
@@ -9398,6 +9606,10 @@ class Handler(BaseHTTPRequestHandler):
             match = re.fullmatch(r"/api/sessions/([A-Za-z0-9-]+)/end", path)
             if match and method == "POST":
                 return self.api_sessions_end(match.group(1))
+            match = re.fullmatch(r"/api/sessions/([A-Za-z0-9-]+)/perf",
+                                 path)
+            if match and method == "POST":
+                return self.api_session_perf(match.group(1))
             if path == "/api/audit" and method == "GET":
                 return self.api_audit_list(params)
             if path == "/api/audit/export.csv" and method == "GET":

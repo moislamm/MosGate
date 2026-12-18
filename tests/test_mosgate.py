@@ -104,7 +104,7 @@ def make_credential(cookie=None, **overrides):
 
 class A_PureTests(unittest.TestCase):
     def test_version_and_roles(self):
-        self.assertEqual(app.VERSION, "1.2.4")
+        self.assertEqual(app.VERSION, "1.3.0")
         self.assertEqual(set(app.role_permissions("Super Admin")),
                          set(app.PERMISSIONS))
         self.assertNotIn("users.manage", app.role_permissions("Admin"))
@@ -385,6 +385,106 @@ class A_PureTests(unittest.TestCase):
         self.assertEqual(params["color-depth"], "24")
         self.assertEqual(params["force-lossless"], "true")
 
+    def test_turbo_preset_exact_and_adaptive_option(self):
+        self.assertEqual(app.rdp_quality_params("turbo"), {
+            "color-depth": "16", "enable-wallpaper": "false",
+            "enable-theming": "false", "enable-font-smoothing": "false",
+            "enable-full-window-drag": "false",
+            "enable-desktop-composition": "false",
+            "enable-menu-animations": "false",
+            "resize-method": "display-update", "force-lossless": "false",
+            "disable-bitmap-caching": "false",
+            "disable-offscreen-caching": "false",
+            "disable-glyph-caching": "false", "disable-gfx": "true",
+            "disable-audio": "true", "enable-audio-input": "false",
+            "enable-printing": "false", "enable-drive": "false",
+            "enable-touch": "false"})
+        self.assertEqual(app.validate_options(
+            {"rdp_quality": "turbo", "adaptive_quality": True}),
+            {"rdp_quality": "turbo", "adaptive_quality": True})
+        self.assertEqual(app.validate_policy(
+            {"adaptive_quality": True}), {"adaptive_quality": True})
+        conn = make_connection(name="rdp-turbo", protocol="rdp",
+                               port=3389, options={
+                                   "rdp_quality": "turbo",
+                                   "adaptive_quality": True})
+        self.assertEqual(conn["effective_rdp_quality"], "turbo")
+        self.assertTrue(conn["adaptive_quality"])
+
+    def test_adaptive_scale_hysteresis(self):
+        # One laggy sample: no change. Two: step down.
+        scale, bad, good, changed = app.adaptive_next_scale(
+            1.0, 300, 20, 100, 0, 0)
+        self.assertEqual((scale, changed), (1.0, False))
+        scale, bad, good, changed = app.adaptive_next_scale(
+            scale, 300, 20, 100, bad, good)
+        self.assertEqual((scale, changed), (0.85, True))
+        # Headroom needs four good evaluations to step back up.
+        for _ in range(3):
+            scale, bad, good, changed = app.adaptive_next_scale(
+                scale, 20, 30, 40, bad, good)
+            self.assertFalse(changed)
+        scale, bad, good, changed = app.adaptive_next_scale(
+            scale, 20, 30, 40, bad, good)
+        self.assertEqual((scale, changed), (1.0, True))
+        # Floor at 0.55, never below.
+        scale, bad = 0.55, 1
+        scale, bad, good, changed = app.adaptive_next_scale(
+            scale, 900, 2, 900, bad, 0)
+        self.assertEqual(scale, 0.55)
+
+    def test_perf_sanitise_and_endpoint_ownership(self):
+        perf = app.sanitise_perf({
+            "avg_latency_ms": 42, "avg_fps": 9999, "preset": "turbo",
+            "adaptive": True, "adaptive_scale": 0.7,
+            "adaptive_events": [{"scale": 0.7, "rtt_ms": 300}],
+            "secret": "hunter2", "note": "free text"})
+        self.assertEqual(perf["avg_latency_ms"], 42)
+        self.assertEqual(perf["avg_fps"], 240)  # clamped
+        self.assertNotIn("secret", perf)
+        self.assertNotIn("note", perf)
+        conn = make_connection(name="perf-ssh", protocol="ssh", port=22)
+        status, data, _ = req("POST", "/api/sessions", {
+            "connection_id": conn["id"], "width": 1280, "height": 720},
+            COOKIES["admin"])
+        self.assertEqual(status, 201, data)
+        sid = data["session_id"]
+        status, data, _ = req(
+            "POST", f"/api/sessions/{sid}/perf",
+            {"avg_latency_ms": 35, "p95_latency_ms": 90,
+             "avg_rtt_ms": 12, "avg_fps": 24, "bytes_in": 123456,
+             "preset": "turbo", "adaptive": True,
+             "adaptive_scale": 0.85,
+             "adaptive_events": [{"scale": 0.85, "rtt_ms": 260}]},
+            COOKIES["admin"])
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["perf"]["avg_latency_ms"], 35)
+        # Another user cannot write perf for admin's session.
+        status, _d, _ = req("POST", f"/api/sessions/{sid}/perf",
+                            {"avg_fps": 1}, COOKIES["operator1"])
+        self.assertEqual(status, 404)
+        # Stored + visible in session list + report aggregation.
+        status, data, _ = req("GET", "/api/sessions", None,
+                              COOKIES["admin"])
+        mine = [x for x in data["sessions"] if x["id"] == sid]
+        self.assertTrue(mine and mine[0]["perf"]["avg_fps"] == 24)
+        status, data, _ = req("POST", "/api/reports/preview",
+                              {"sections": ["performance"]},
+                              COOKIES["admin"])
+        self.assertEqual(status, 200, data)
+        self.assertGreaterEqual(
+            data["performance"]["sessions_measured"], 1)
+        req("POST", f"/api/sessions/{sid}/end", {"confirm": True},
+            COOKIES["admin"])
+
+    def test_frontend_perf_overlay_markers(self):
+        html = (Path(app.__file__).parent / "index.html").read_text()
+        for marker in ("perfoverlay", "perf-toggle", "mosgate-ping",
+                       "adaptiveNextScale", "Turbo — fastest",
+                       "Adaptive quality", "browser↔MosGate",
+                       "requestAnimationFrame", "postPerf"):
+            self.assertIn(marker, html, marker)
+
     def test_recording_policy_by_role(self):
         self.assertTrue(app.recording_enabled_for_user(
             {"role": "Operator", "record_own_sessions": 0}))
@@ -547,7 +647,7 @@ class B_ApiTests(unittest.TestCase):
     def test_healthz_and_status_unauthenticated(self):
         status, data, _ = req("GET", "/healthz")
         self.assertEqual(status, 200)
-        self.assertEqual(data["version"], "1.2.4")
+        self.assertEqual(data["version"], "1.3.0")
         self.assertFalse(data["setup_required"])
         status, data, _ = req("GET", "/api/status")
         self.assertEqual(status, 200)
