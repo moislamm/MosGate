@@ -57,3 +57,7 @@ can be deleted manually).
 Requires Rust (rustup), Node 20+ and the WebKitGTK dev packages listed in the
 script. CI (`.github/workflows/desktop-linux.yml`) builds both artefacts on
 tags and attaches them to the GitHub release.
+
+CI workflow is in `desktop/ci/desktop-linux.yml` — copy it to
+`.github/workflows/` in a clone with a token that has the `workflow`
+scope to enable tag builds that attach .deb/AppImage to releases.
