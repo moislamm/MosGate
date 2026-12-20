@@ -32,7 +32,7 @@ sudo apt install ./MosGate_*_amd64.deb     # .deb
 chmod +x MosGate_*_amd64.AppImage && ./MosGate_*_amd64.AppImage
 ```
 
-Uninstall: `sudo apt remove mosgate` (config in `~/.config/uk.mosgate.desktop`
+Uninstall: `sudo apt remove mos-gate` (config in `~/.config/uk.mosgate.desktop`
 can be deleted manually).
 
 ## Security notes
