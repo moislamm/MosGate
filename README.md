@@ -146,6 +146,20 @@ password.
 
 recreate, compose-plugin or docker build/run fallback).
 
+## Desktop app (Linux)
+
+Native Linux desktop client in `desktop/` (Tauri/Rust + WebKitGTK,
+`.deb` + `.AppImage` on [GitHub Releases](https://github.com/moislamm/MosGate/releases)):
+first-run server setup with connection test and explicit self-signed
+certificate trust (SHA-256 fingerprint, never silent), then loads the UI
+from the server — sessions, recordings, RBAC, vault and audit stay
+server-side and the server page gets no native IPC. Native
+menu/tray/notifications, multi-window pop-outs, single-instance,
+remembered window state, start-at-login. Windows is parked for now;
+the code is structured cross-platform-friendly. See `desktop/README.md`.
+
+![MosGate Desktop first-run setup](screenshots/desktop-setup.png)
+
 ## Layout
 
 - `app.py` — single-file stdlib Python backend (sqlite, MosVM pattern)

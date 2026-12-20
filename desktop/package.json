@@ -1,0 +1,1 @@
+{"description":"MosGate native desktop client (Linux first; Tauri, cross-platform-friendly)","devDependencies":{"@tauri-apps/cli":"^2"},"name":"mosgate-desktop","private":true,"scripts":{"build":"tauri build --bundles deb,appimage","dev":"tauri dev","tauri":"tauri"},"version":"1.3.0"}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MosGate</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#07151c;color:#e6f4f1;display:grid;place-items:center;min-height:100vh}
+.card{width:min(480px,92vw);background:#0c2230;border:1px solid #17414f;border-radius:16px;padding:32px;box-shadow:0 20px 60px #0008}
+img{width:72px;height:72px;border-radius:18px}h1{margin:14px 0 4px;font-size:28px}
+p{color:#9fc4bd;margin:0 0 20px}label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #256173;background:#07151c;color:#fff;font-size:15px}
+.row{display:flex;gap:10px;margin-top:16px}button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+.primary{background:#14b8a6;color:#04211d}.ghost{background:#123442;color:#c9ece6}
+#msg{margin-top:16px;white-space:pre-wrap;word-break:break-word}.ok{color:#5eead4}.warn{color:#fbbf24}.err{color:#f87171}
+small{color:#7fa8a1;display:block;margin-top:18px}
+</style></head><body>
+<main class="card">
+<img src="icon.png" alt=""><h1>MosGate</h1>
+<p>Connect this desktop app to your MosGate server. Sessions, recordings, RBAC and audit stay on the server.</p>
+<label for="url">MosGate server address</label>
+<input id="url" placeholder="https://mosgate.example.local:8444" autocomplete="off" spellcheck="false">
+<div class="row"><button class="ghost" id="test">Test connection</button><button class="primary" id="connect">Connect</button></div>
+<div id="msg" role="status"></div>
+<small>Use HTTPS with a valid certificate where possible. Self-signed certificates are never accepted silently — you will be shown the fingerprint and asked to trust it explicitly. No password is stored by this app; sign-in happens in the MosGate window and the session cookie stays in the system webview store.</small>
+</main>
+<script>
+const invoke = window.__TAURI__.core.invoke;
+const $ = id => document.getElementById(id);
+let pendingTrust = null;
+function show(text, cls){ const m=$('msg'); m.textContent=text; m.className=cls||''; }
+async function test(){
+  pendingTrust=null; show('Testing…');
+  try{
+    const r = await invoke('test_connection',{url:$('url').value});
+    if(r.ok && !r.tls_warning){ show('Connected — MosGate '+(r.version||'')+' responding.','ok'); return r; }
+    if(r.ok && r.tls_warning){
+      pendingTrust=r;
+      show('⚠ Self-signed / untrusted certificate.\nSHA-256 fingerprint:\n'+(r.cert_sha256||'unavailable')+'\n\nOnly trust this if you recognise the server. Click Connect to trust this exact certificate and continue.','warn');
+      return r;
+    }
+    show('Could not reach a MosGate server: '+(r.error||'no response')+'\nCheck the address, port and that MosGate is running, then retry.','err');
+    return r;
+  }catch(e){ show('Test failed: '+e,'err'); }
+}
+$('test').onclick=test;
+$('connect').onclick=async()=>{
+  const r = pendingTrust || await test();
+  if(!r || !r.ok) return;
+  try{
+    await invoke('save_and_open',{url:$('url').value, trustedCertSha256:r.tls_warning?r.cert_sha256:null});
+  }catch(e){ show('Could not open: '+e,'err'); }
+};
+$('url').addEventListener('keydown',e=>{ if(e.key==='Enter') $('connect').click(); });
+(async()=>{
+  const cfg = await invoke('get_config').catch(()=>null);
+  if(cfg && cfg.server_url){
+    $('url').value=cfg.server_url;
+    show('Saved server found — connecting…');
+    const r=await test();
+    if(r && r.ok && (!r.tls_warning || cfg.trusted_cert_sha256===r.cert_sha256)){
+      await invoke('save_and_open',{url:cfg.server_url,trustedCertSha256:cfg.trusted_cert_sha256||null});
+    } else if(r && r.ok && r.tls_warning){
+      show('⚠ The server certificate has changed since you trusted it.\nNew SHA-256 fingerprint:\n'+(r.cert_sha256||'unavailable')+'\n\nClick Connect only if you expected this change.','warn');
+    }
+  }
+})();
+</script></body></html>
